@@ -155,6 +155,11 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
   - **Lit material** (1.7.0): `OrbGroup.metallic` (0) and `smoothness` (0.5) feed the exposed "Metallic" and
     "Smoothness" of `OrbVFX` (linked to the Lit Mesh output's slots, so one value per group), set every frame. Metal
     reflects its surroundings: in a dark scene it only shows the highlights of the lights (raise smoothness).
+    **Instancing is off on `OrbVFX`** (1.7.8, `m_InstancingMode: -1`): batched, an orb group could read another
+    instance's graph values (the exposed parameters read per instance from the graph values buffer, e.g. Metallic and
+    Smoothness). Measured in Soledad: with 5 OrbVFX instances (4 Ballet groups + 1 act group) the act group's
+    metallic/smoothness 0 to 1 changed nothing, with 3 it darkened the lit image 7 times. What goes through the Orb
+    Buffer (GraphicsBuffer per group) was not affected. A few draw calls more per group.
   - **Bounds box** (1.7.0, `OrbGroup.boundsMode` Off / Wall / Soft / Wrap, `boundsSize`, `boundsStrength`,
     `boundsCenter`): keeps every particle in a box on the world axes centred on the group + `boundsCenter`. Done at
     the start of `UpdateInfiniteLife` (the Custom HLSL block at the end of Update already reading the Orb Buffer;
