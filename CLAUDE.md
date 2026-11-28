@@ -184,7 +184,9 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
   Everything that moves a dancer is a pattern; groups only add looks (light, particles, force).
 - Master / slave: every `DancerGroup` has `targetMasterBallet` (the name of another group, `None` = free; the
   Inspector shows a dropdown of the groups of the open scenes, plus the names the managers will give in Play mode,
-  `Force Group 1`...) and `masterBalletTransition` (s). After its own patterns, dancer i goes onto the master's
+  `Force Group 1`...; `BalletNameDrawer` searches the scenes only on a hierarchy change or once a second, since
+  1.7.9: searching on every repaint cost ~8 ms per frame in Play mode with a group selected, the Inspector repainting
+  every frame) and `masterBalletTransition` (s). After its own patterns, dancer i goes onto the master's
   dancer i (modulo the master's count). Once synced it sits exactly there, no smoothing: the transition only shapes
   the changes (the weight ramps on sync and back on release, and a change of master fades out the gap between the
   old place and the new master). The slave first calls `UpdateDancers()` on its master (each group places its
