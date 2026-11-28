@@ -112,6 +112,13 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
     `[InBuffer(23)]`: slot 23 is now the hidden `particleSizeOut` = particleSize x (1 + 100 x particleHyperSize), set
     at the start of `OrbGroup.Update`; the graphs scale linearly with it (Sample Buffer 23, then Multiply), so values
     above 1 just make bigger particles. Same slot, so the graphs and the Notion buffer table keep their index.
+  - **Emitter position noise** (`OxipitalInit`, group "Emitter Position Noise"): a Curl Noise added to the spawn
+    position, amplitude = `emitterPositionNoise` (slot 6) x a falloff curve (0.5 inside, 0 at the edge of
+    `emitterPositionNoiseRadius` x dancer size x 1.7) x 2 x **the dancer's size** (dancer slot 7: `dancerSize`, spread,
+    weight factor, hyper size, master sync). Since 1.7.7 it is relative: 0.5 = half the dancer size, so a big
+    emitter is moved as much as a small one in proportion. Before, the amplitude was in world units (at most 1 m),
+    invisible on a large sphere; values saved with dancer size 1 look the same, others are scaled by their size.
+    `emitterScale` is not included (the noise stays isotropic).
   - **Render types** (`OrbGroup.renderType`, `[InBuffer(24)]`): `UnlitOpaque` and `UnlitAdditive` each have a quad
     output in `OrbVFX.vfx` (block `OxipitalOutputQuadUnlit`, its "Render Type Index" keeps only its type).
     `LitCube`, `LitSphere` and `LitMesh` share ONE HDRP Lit Mesh output (block `OxipitalOutputMesh`): it keeps

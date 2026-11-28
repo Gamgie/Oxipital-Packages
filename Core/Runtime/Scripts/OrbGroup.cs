@@ -198,6 +198,7 @@ namespace Oxipital
 
         [InBuffer(6)]
         [Range(0, 1)]
+        [Tooltip("Amplitude of the spawn position noise, relative to the dancer size: 0.5 = half the dancer size (OxipitalInit multiplies it by the dancer's size, hyper size included).")]
         public float emitterPositionNoise = 0;
 
         [InBuffer(7)]
