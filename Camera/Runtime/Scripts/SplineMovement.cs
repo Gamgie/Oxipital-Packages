@@ -232,9 +232,35 @@ namespace Oxipital
             if (joinNearestPoint) JoinNearest(position);
         }
 
+        int _rodeFrame = -1;
+
+        // By speed: in Update. By progress: in LateUpdate, after the animation, so the progress a Timeline writes this
+        // frame places the camera this frame (its Animator writes after Update: riding in Update put the camera one
+        // frame late, a judder with uneven frame times while the camera moved fast). CinemachineBrain follows in its
+        // LateUpdate (execution order 100).
         void Update()
         {
-            if (!_isActive) return;         // the ride waits while another camera is shown
+            if (!useProgress) RideOnce();
+        }
+
+        void LateUpdate()
+        {
+            if (useProgress) RideOnce();
+        }
+
+        void RideOnce()
+        {
+            if (!_isActive || _rodeFrame == Time.frameCount) return;    // the ride waits while another camera is shown
+            _rodeFrame = Time.frameCount;
+            Ride(Time.deltaTime);
+        }
+
+        /// <summary>Rides now with this frame's values (e.g. a cut right after setting progress or distance), instead of
+        /// in this frame's Update / LateUpdate, which then skips. Nothing while another camera is shown.</summary>
+        public void RideNow()
+        {
+            if (!_isActive) return;
+            _rodeFrame = Time.frameCount;
             Ride(Time.deltaTime);
         }
 

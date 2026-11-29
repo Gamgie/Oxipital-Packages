@@ -283,12 +283,16 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   `SplineContainer` usually handed at run time by the scene that owns it (`SetSpline`, not exposed to Chataigne:
   show scenes come and go, the rig stays). Distances are metres along the spline, the container's position and
   rotation apply but not its scale (as in Cinemachine's spline cameras). The rig computes the pose in `Update`
-  (not `FixedUpdate`: no physics, no 50 Hz judder), only while active; `CM Spline Camera` follows it exactly
+  (not `FixedUpdate`: no physics, no 50 Hz judder), by progress in `LateUpdate` (1.7.10, below), only while active,
+  once per frame (`RideNow()` rides at once, e.g. a cut right after setting the progress); `CM Spline Camera` follows it exactly
   (CinemachineFollow LockToTarget, no position damping) and turns with it (`CinemachineRotateWithFollowTarget`,
   damping = `rotationDamping`), with the shared Perlin noise and the brain's blends.
   - By progress (`useProgress`, 1.4.0): `progress` (0 = start of the spline, 1 = end) places the camera, speed and
     loop are ignored; meant for a Timeline, where a position is easier to place than a speed. Riding by speed,
-    `progress` shows where the ride is.
+    `progress` shows where the ride is. By progress the ride is in `LateUpdate` (1.7.10): a Timeline's Animator writes
+    after `Update`, so riding in `Update` placed the camera at the previous frame's progress; with uneven frame times
+    the camera moved the previous frame's distance (short on a long frame, long on the next: a judder, Soledad Act 3).
+    The brain follows in its `LateUpdate` (order 100); a script adjusting the rig after it uses an order between.
   - Travel: `speed` (m/s, negative = backwards) eased by `speedSmoothing`; `offset` (x right, y up) and `altitude`
     eased by `offsetSmoothing`. Smoothing the inputs, not the output, keeps the camera exactly on the path at a
     steady speed (no lag). `distance` is written every frame and can be set to jump; `loop` wraps (a cut unless
