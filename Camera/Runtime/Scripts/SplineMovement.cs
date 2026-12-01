@@ -13,7 +13,9 @@ namespace Oxipital
     /// and Cinemachine's blends between camera modes.
     ///
     /// * Travel: speed changes, offsets and the ground are smoothed here (the camera stays exactly on the path at a
-    ///   steady speed: no lag); <see cref="distance"/> can be set to jump.
+    ///   steady speed: no lag); <see cref="distance"/> can be set to jump. For a Timeline the camera can instead be
+    ///   placed by <see cref="progress"/> (<see cref="useProgress"/>, 0..1) or by <see cref="distance"/> in metres
+    ///   (<see cref="useDistance"/>: knots added at the end of the spline do not move it).
     /// * Rotation (<see cref="rotationMode"/>): along the spline (aimed <see cref="aimAhead"/> metres ahead, level
     ///   horizon unless <see cref="followPitch"/> / <see cref="followRoll"/>, optional bird-like <see cref="bank"/>), the
     ///   gamepad looking around on top (yaw1D / pitch1D / roll1D, same signs as the Spaceship), or the gamepad alone.
@@ -46,11 +48,13 @@ namespace Oxipital
         public bool useProgress = false;
         [Tooltip("Where the camera is along the spline, 0 = start, 1 = end. Drives the camera with useProgress; otherwise it shows the ride's progress.")]
         [Range(0f, 1f)] public float progress;
+        [Tooltip("Place the camera by distance instead of speed: distance (m from the start of the spline) places it, as progress does with useProgress, but knots added or moved after that point do not move the camera. Meant for a Timeline that keys distance. Speed and loop are then ignored; useProgress wins when both are on.")]
+        public bool useDistance = false;
         [Tooltip("Speed along the spline (m/s), negative = backwards.")]
         public float speed = 20f;
         [Tooltip("Seconds to reach a new speed.")]
         [Range(0f, 10f)] public float speedSmoothing = 1f;
-        [Tooltip("Where the camera is along the spline (m). Set it to jump there.")]
+        [Tooltip("Where the camera is along the spline (m). Set it to jump there; drives the camera with useDistance.")]
         public float distance;
         [Tooltip("Offset from the spline (m): x to the right, y up.")]
         public Vector3 offset;
@@ -122,7 +126,8 @@ namespace Oxipital
         ICameraGround _ground;
 
         bool _started, _groundReady, _flatReady;
-        float _speed;                       // smoothed speed (by progress: measured)
+        float _speed;                       // smoothed speed (by progress or distance: measured)
+        float _riddenDistance;              // distance of the last ride (by distance: the speed is measured from it)
         float _direction = 1f;              // last direction of travel
         Vector3 _offset;                    // smoothed offset
         float _altitude;                    // smoothed altitude
@@ -187,7 +192,13 @@ namespace Oxipital
         public void ResetRide()
         {
             _resetPending = !_isActive;
-            distance = startDistance;
+            if (ByDistance)
+            {
+                // The Timeline owns the distance: keep it, and read no move from the last ride (forwards)
+                _riddenDistance = distance;
+                _direction = 1f;
+            }
+            else distance = startDistance;
             _speed = speed;
             _offset = offset;
             _altitude = altitude;
@@ -229,23 +240,27 @@ namespace Oxipital
                 return;
             }
             _speed = 0f;
-            if (joinNearestPoint) JoinNearest(position);
+            if (ByDistance) _riddenDistance = distance;         // the Timeline places it: no join, no move read
+            else if (joinNearestPoint) JoinNearest(position);
         }
+
+        // Placed by distance (useDistance, unless useProgress is on)
+        bool ByDistance => useDistance && !useProgress;
 
         int _rodeFrame = -1;
 
-        // By speed: in Update. By progress: in LateUpdate, after the animation, so the progress a Timeline writes this
-        // frame places the camera this frame (its Animator writes after Update: riding in Update put the camera one
-        // frame late, a judder with uneven frame times while the camera moved fast). CinemachineBrain follows in its
-        // LateUpdate (execution order 100).
+        // By speed: in Update. By progress or distance: in LateUpdate, after the animation, so the value a Timeline
+        // writes this frame places the camera this frame (its Animator writes after Update: riding in Update put the
+        // camera one frame late, a judder with uneven frame times while the camera moved fast). CinemachineBrain follows
+        // in its LateUpdate (execution order 100).
         void Update()
         {
-            if (!useProgress) RideOnce();
+            if (!useProgress && !useDistance) RideOnce();
         }
 
         void LateUpdate()
         {
-            if (useProgress) RideOnce();
+            if (useProgress || useDistance) RideOnce();
         }
 
         void RideOnce()
@@ -318,12 +333,19 @@ namespace Oxipital
             float length = spline.Spline.GetLength();
             if (length <= 0f) return;
 
-            // ---- travel: by progress (0..1 along the spline, for a Timeline) or by speed
+            // ---- travel: by progress (0..1 along the spline, for a Timeline), by distance (m, for a Timeline) or by speed
             float previous = distance;
             if (useProgress)
             {
                 distance = Mathf.Clamp01(progress) * length;
                 if (dt > 0f) _speed = (distance - previous) / dt;
+            }
+            else if (useDistance)
+            {
+                // The distance is written from outside (a Timeline); nothing moves it here, so a paused Timeline holds
+                distance = Mathf.Clamp(distance, 0f, length);
+                if (dt > 0f) _speed = (distance - _riddenDistance) / dt;
+                progress = distance / length;
             }
             else
             {
@@ -331,6 +353,7 @@ namespace Oxipital
                 distance = Wrap(distance + _speed * dt, length);
                 progress = distance / length;
             }
+            _riddenDistance = distance;
             if (_speed > 1e-3f) _direction = 1f;
             else if (_speed < -1e-3f) _direction = -1f;
             float direction = _direction;

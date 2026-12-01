@@ -293,6 +293,12 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
     after `Update`, so riding in `Update` placed the camera at the previous frame's progress; with uneven frame times
     the camera moved the previous frame's distance (short on a long frame, long on the next: a judder, Soledad Act 3).
     The brain follows in its `LateUpdate` (order 100); a script adjusting the rig after it uses an order between.
+  - By distance (`useDistance`, 1.7.11): `distance` (metres from the start, clamped to the spline) places the camera,
+    in `LateUpdate` like progress; nothing moves it otherwise, so a paused Timeline holds the camera (riding by speed
+    with `useProgress` off, a paused Timeline let the camera run on at `speed` to the end of the spline). Unlike
+    progress, knots added or moved after the camera's point do not move it (Soledad Act 4: knots added at the end of
+    the path). The speed is measured from the last ride's distance; `ResetRide()` keeps the distance (the Timeline's)
+    and the direction forwards; taking over does not join the nearest point. `useProgress` wins when both are on.
   - Travel: `speed` (m/s, negative = backwards) eased by `speedSmoothing`; `offset` (x right, y up) and `altitude`
     eased by `offsetSmoothing`. Smoothing the inputs, not the output, keeps the camera exactly on the path at a
     steady speed (no lag). `distance` is written every frame and can be set to jump; `loop` wraps (a cut unless
