@@ -155,6 +155,8 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
   - **Lit material** (1.7.0): `OrbGroup.metallic` (0) and `smoothness` (0.5) feed the exposed "Metallic" and
     "Smoothness" of `OrbVFX` (linked to the Lit Mesh output's slots, so one value per group), set every frame. Metal
     reflects its surroundings: in a dark scene it only shows the highlights of the lights (raise smoothness).
+    **The additive output is excluded from TAA** (1.7.12, `excludeFromTUAndAA`): TAA smeared the moving bright dots into
+    fog. HDRP skips TAA on every pixel an additive particle covers, what is behind it included.
     **Instancing is off on `OrbVFX`** (1.7.8, `m_InstancingMode: -1`): batched, an orb group could read another
     instance's graph values (the exposed parameters read per instance from the graph values buffer, e.g. Metallic and
     Smoothness). Measured in Soledad: with 5 OrbVFX instances (4 Ballet groups + 1 act group) the act group's
