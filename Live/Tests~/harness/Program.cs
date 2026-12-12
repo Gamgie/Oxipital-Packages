@@ -38,9 +38,12 @@ static class Program {
         var cams = new GameObject("Cameras"); var cc = new GameObject("Camera Controller"); cc.transform.SetParent(cams.transform); cc.AddComponent<CameraController>();
         var live = new GameObject("Oxipital Live"); var server = live.AddComponent<LiveServer>();
         var rootScene = new GameObject("Root Scene"); ballet.transform.SetParent(rootScene.transform); cams.transform.SetParent(rootScene.transform);
-        var oscq = new GameObject("OSCQuery"); oscq.AddComponent<Fake.OSCQuery>().rootObject = rootScene;
+        var oscq = new GameObject("OSCQuery"); var fakeOscq = oscq.AddComponent<Fake.OSCQuery>();
         SceneManager.Roots.AddRange(new[] { rootScene, oscq, live });
+        // In Unity, OnEnable of the first scene runs before the scene is loaded: the OSCQuery root is found in Start
         Call(server, "OnEnable");
+        fakeOscq.rootObject = rootScene;
+        Call(server, "Start");
         var upd = D(server, "Update"); var late = D(server, "LateUpdate"); long invokeCost = 0;
         var start = DateTime.Now; long measured = 0; int frames = 0, mframes = 0;
         while (true) {

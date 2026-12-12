@@ -117,6 +117,8 @@ namespace Oxipital.Live
                 captureTransforms = presetCaptureTransforms,
             });
             RebuildTree(false);
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneUnloaded += OnSceneUnloaded;
 
             server = new LiveSocketServer { log = m => Debug.LogWarning("Oxipital Live: " + m) };
             try
@@ -131,8 +133,25 @@ namespace Oxipital.Live
             }
         }
 
+        // OnEnable of an object of the first scene runs while that scene is still loading (isLoaded false), so the
+        // OSCQuery root is looked for again once it is loaded, and whenever a scene comes or goes.
+        void Start() => ResolveOscQueryRoot();
+        void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => ResolveOscQueryRoot();
+        void OnSceneUnloaded(UnityEngine.SceneManagement.Scene scene) => ResolveOscQueryRoot();
+
+        void ResolveOscQueryRoot()
+        {
+            if (tree == null || rootObject != null) return;
+            GameObject found = FindOscQueryRoot();
+            if (found == tree.settings.rootObject) return;
+            tree.settings.rootObject = found;
+            RebuildTree(true);
+        }
+
         void OnDisable()
         {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= OnSceneUnloaded;
             if (Instance == this) Instance = null;
             server?.Stop();
             server = null;

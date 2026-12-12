@@ -66,6 +66,9 @@ namespace UnityEngine.SceneManagement
 {
     public struct Scene { internal List<GameObject> roots; public bool isLoaded => true; public GameObject[] GetRootGameObjects() { var l = new List<GameObject>(); GetRootGameObjects(l); return l.ToArray(); }
         public void GetRootGameObjects(List<GameObject> l) { l.Clear(); foreach (var g in roots) if (!g.destroyed) l.Add(g); } }
-    public static class SceneManager { public static List<GameObject> Roots = new List<GameObject>(); public static int sceneCount => 1; public static Scene GetSceneAt(int i) => new Scene { roots = Roots }; }
+    public static class SceneManager { public static List<GameObject> Roots = new List<GameObject>(); public static int sceneCount => 1; public static Scene GetSceneAt(int i) => new Scene { roots = Roots };
+        public static event System.Action<Scene, LoadSceneMode> sceneLoaded; public static event System.Action<Scene> sceneUnloaded;
+        public static void RaiseLoaded() { sceneLoaded?.Invoke(GetSceneAt(0), LoadSceneMode.Single); sceneUnloaded?.Invoke(GetSceneAt(0)); } }
+    public enum LoadSceneMode { Single, Additive }
 }
 namespace OSCQuery { public class DoNotExpose : Attribute { } }
