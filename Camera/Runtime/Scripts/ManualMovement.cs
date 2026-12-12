@@ -20,6 +20,8 @@ namespace Oxipital
 
 		Vector3 _velocity;
 		Vector3 _startPosition, _startRotation;
+		// Field values last applied: a change since then was sent from outside (console, preset, Chataigne)
+		Vector3 _appliedPosition, _appliedRotation;
 		Quaternion _rotation;
 
 		/// <summary>Builds a manual camera next to the controller's other camera targets.</summary>
@@ -80,6 +82,8 @@ namespace Oxipital
 				_rotation = Quaternion.Slerp(_rotation, target, 1 - Mathf.Exp(-4f * Time.deltaTime / smoothTime));
 			}
 			transform.rotation = _rotation;
+			_appliedPosition = position;
+			_appliedRotation = rotation;
 			if (virtualCamera != null)
 				virtualCamera.transform.SetPositionAndRotation(transform.position, _rotation);
 		}
@@ -102,10 +106,19 @@ namespace Oxipital
 
 		public override void SetCameraTransform(Vector3 cameraPosition, Quaternion cameraRotation)
 		{
-			// Take over exactly where the previous camera was, then the fields move it from there
+			// Take over exactly where the previous camera was. A position or rotation sent along with the switch to
+			// Manual (same message, a preset) stays the target and the camera eases there from the handed pose;
+			// otherwise the fields take the handed pose, so the camera stays where it was.
+			bool sent = position != _appliedPosition || rotation != _appliedRotation;
+			Vector3 targetPosition = position, targetRotation = rotation;
 			position = cameraPosition;
 			rotation = cameraRotation.eulerAngles;
 			Place(true);
+			if (sent)
+			{
+				position = targetPosition;
+				rotation = targetRotation;
+			}
 		}
 	}
 }

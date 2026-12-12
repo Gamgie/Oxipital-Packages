@@ -268,7 +268,8 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   tagged "Tools Manager" that no scene ever had, so Chataigne sessions keep it off: do not wire it to anything
   without checking them (Graphy is shown by the host project's `ToolsManager.activateGraphy`).
 - `ManualMovement` (`CameraMovementType.Manual`, appended, branch GoldenOxipital): a camera placed by hand, `position` and
-  `rotation` (world, Euler degrees) eased by `smoothTime`; taking over from another type it starts at that camera's pose.
+  `rotation` (world, Euler degrees) eased by `smoothTime`; taking over from another type it starts at that camera's pose (a position / rotation sent with the switch, in the
+  same message or preset, stays the target: the camera eases there from that pose).
   It needs no scene edit: when `CameraController.manualCamera` is empty, `OnEnable` creates "Manual Camera target" (next
   to the other targets) and "CM Manual Camera" (under the controller, CinemachineCamera + Perlin noise with the orbital
   camera's profile and lens), in Play mode only. Golden Oxipital's Cameras inspector shows the projection, the
@@ -465,7 +466,8 @@ protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQu
   at the end of the frame (`LiveSnapshot`: `CameraSpoutManager.OutputTexture` found by class name, else the main
   camera's target texture, else `ScreenCapture`, which was black in the Engine scenes where the camera renders into the
   Spout texture; halved step by step, JPEG); taken for a new
-  preset and by `PRESET_SNAPSHOT`. `LiveSnapshot.cs` is left out of the stub build (`Tests~/stubs/LiveSnapshotStub.cs`).
+  preset and by `PRESET_SNAPSHOT`. Delete and move also remove the `.meta` files the Editor writes in StreamingAssets
+  (otherwise a folder never looked empty). `LiveSnapshot.cs` is left out of the stub build (`Tests~/stubs/LiveSnapshotStub.cs`).
 - Checked outside Unity with stub UnityEngine types (dotnet, netstandard2.1) and a Node WebSocket client, then in
   the Engine (2026-12-12, scene Oxipital HDRP): compiles clean, protocol OK, LateUpdate 0.1 ms mean with a listener,
   ~34 B/frame of garbage on average, all from the once-a-second gradient check (8 OrbGroup gradients).

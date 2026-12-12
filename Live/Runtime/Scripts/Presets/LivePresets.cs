@@ -101,7 +101,23 @@ namespace Oxipital.Live
             if (File.Exists(dest)) throw new ArgumentException("a preset " + to + " already exists");
             Directory.CreateDirectory(Path.GetDirectoryName(dest));
             File.Move(from, dest);
-            if (File.Exists(ThumbnailOf(name))) File.Move(ThumbnailOf(name), ThumbnailOf(to));
+            DeleteFile(from + ".meta"); // Unity makes new ones for the moved files
+            if (File.Exists(ThumbnailOf(name)))
+            {
+                File.Move(ThumbnailOf(name), ThumbnailOf(to));
+                DeleteFile(ThumbnailOf(name) + ".meta");
+            }
+        }
+
+        static void DeleteFile(string path)
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+
+        static void DeleteWithMeta(string path)
+        {
+            DeleteFile(path);
+            DeleteFile(path + ".meta");
         }
 
         public bool Captures(LiveParameter p, string scope)
@@ -206,14 +222,17 @@ namespace Oxipital.Live
             {
                 string dir = Path.Combine(FolderPath, RelativePathOf(name));
                 if (RelativePathOf(name).Length == 0 || !Directory.Exists(dir)) return false;
-                if (Directory.GetFileSystemEntries(dir).Length > 0) throw new ArgumentException("the folder " + name + " is not empty");
-                Directory.Delete(dir);
+                // Unity writes a .meta next to everything in StreamingAssets (Editor): those do not count
+                foreach (string entry in Directory.GetFileSystemEntries(dir))
+                    if (!entry.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("the folder " + name + " is not empty");
+                Directory.Delete(dir, true);
+                DeleteFile(dir.TrimEnd(Path.DirectorySeparatorChar, '/') + ".meta");
                 return true;
             }
             string path = PathOf(name);
             if (!File.Exists(path)) return false;
-            File.Delete(path);
-            if (File.Exists(ThumbnailOf(name))) File.Delete(ThumbnailOf(name));
+            DeleteWithMeta(path);
+            DeleteWithMeta(ThumbnailOf(name));
             return true;
         }
 
