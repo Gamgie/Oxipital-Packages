@@ -4,16 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-Two Unity packages (Unity `6000.3`, HDRP) extracted from the Oxipital-Engine project, so the engine can be added to
+Three Unity packages (Unity `6000.3`, HDRP) extracted from the Oxipital-Engine project, so the engine can be added to
 any Unity project:
 
 - `Core/` = `com.gamgie.oxipital.core` ("Oxipital Core"): the particle "ballet" of glowing orbs (VFX Graph), lights, force
   fields, infinite life mode, optical flow, Gaussian splats, basic emitter shapes.
 - `Camera/` = `com.gamgie.oxipital.camera` ("Oxipital Camera"): orbital / spaceship / SOMI sensor camera modes
   (Cinemachine), Spout / Syphon output, dome rig follow, post-processing controls.
+- `Live/` = `com.gamgie.oxipital.live` ("Oxipital Live", 1.9.0): `LiveServer`, an HTTP + WebSocket server for the
+  future live console "Golden Oxipital" (OSCQuery JSON extended, presets, position stream). See `Live/PROTOCOL.md`.
 
-The two packages are independent: neither references the other (keep it that way). Everything is driven live from
-Chataigne over OSCQuery.
+The packages are independent: none references another (keep it that way; Live finds everything by reflection and by
+class name, e.g. `Dancer`, `count`). Everything is driven live from Chataigne over OSCQuery, and from Live's server.
 
 This repo is developed as a git submodule of [Oxipital-Engine](https://github.com/Gamgie/Oxipital-Engine) (at
 `Oxipital-Packages/`), whose Unity project references both packages with `file:` paths, so they are editable there.
@@ -30,7 +32,8 @@ tooling: everything is checked inside the Unity Editor of the Oxipital-Engine pr
 - Code lives in `namespace Oxipital`. Assemblies: `Gamgie.Oxipital.Core` (`Core/Runtime`),
   `Gamgie.Oxipital.Core.Editor` (`Core/Editor`), `Gamgie.Oxipital.Core.GaussianSplatting`
   (`Core/Runtime/Scripts/GaussianSplatting`, only compiled when `org.nesnausk.gaussian-splatting` is installed),
-  `Gamgie.Oxipital.Camera` (`Camera/Runtime`). A new dependency goes both in the `.asmdef` references and in the
+  `Gamgie.Oxipital.Camera` (`Camera/Runtime`), `Gamgie.Oxipital.Live` (`Live/Runtime`, namespace `Oxipital.Live`, no
+  dependency at all). A new dependency goes both in the `.asmdef` references and in the
   `package.json` dependencies (registry packages only: Unity does not allow git dependencies in a package).
 - **Do not rename MonoBehaviour classes, public fields, public methods or prefab GameObjects.** OSCQuery builds the
   Chataigne addresses from the GameObject hierarchy, the short class name (namespace ignored) and the public field
@@ -45,7 +48,7 @@ tooling: everything is checked inside the Unity Editor of the Oxipital-Engine pr
 - **Wrap legacy `UnityEngine.Input` reads in `#if ENABLE_LEGACY_INPUT_MANAGER`.** A project set to the Input System
   only throws on every such read (see `Screenshot.cs`). `MouseOrbitImproved` and `OpticalFlowTestSource` still read
   it unguarded: they are in no prefab.
-- Releasing: bump `version` in both `package.json`, commit, then tag the commit `vX.Y.Z` (one tag covers both
+- Releasing: bump `version` in every `package.json`, commit, then tag the commit `vX.Y.Z` (one tag covers all the
   packages). Projects pick it up by changing `#vX.Y.Z` in their manifest.
 - **No allocation in per-frame code** (`Update`, `LateUpdate`, `FixedUpdate`): the show runs at 60 FPS with
   almost no margin. Use `Shader.PropertyToID` instead of property names, reuse lists and arrays
@@ -348,6 +351,32 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   (it used to be saved into the scene through the camera's Target Texture) and released when its size changes.
   The Spout input (`SpoutReceiver` "Oxipital_InputTexture" into Core's `InputTexture`) stays in the scenes: it
   feeds Core, which the Camera package does not depend on.
+
+### Live server (`Live/Runtime/Scripts/`, 1.9.0)
+
+`LiveServer` (component, *Oxipital > Live Server*, Play mode only, port 9020) serves the scene to a live console; the
+protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQuery: Chataigne is unaffected.
+- `LiveTree` builds the address tree like OSCQuery (`/Object/Child/ComponentShortName/field`, public fields of
+  supported types without `DoNotExpose`, public parameterless methods of non-Unity components as triggers, plus
+  each object's Transform). Objects with a `Dancer` are left out and go into the binary position stream instead.
+  Structure changes are found by a hash of instance IDs and component counts every 0.25 s (no names: reading them
+  allocates), then the tree is rebuilt and `PATH_ADDED` / `PATH_REMOVED` sent.
+- `LiveAccessor` compiles one getter / setter per member (Expression trees, like `InBufferLayout`; reflection
+  fallback). Numeric values are flat floats in `LiveTree.current` / `sent`, compared each LateUpdate without
+  allocation; only changes are sent, not echoed to the client that set them. Strings compared by reference each
+  frame, gradients and curves once per second (their getters allocate). Nothing is read while no client listens.
+- `LiveSocketServer`: own RFC 6455 implementation on `TcpListener` (no websocket-sharp dependency), one read thread
+  and one send thread per client, pooled ref-counted buffers (`LiveBuffer`); main thread work happens in
+  `LiveServer.Update` (`[DefaultExecutionOrder(-1000)]`, so values set by the console or a preset apply this frame).
+  `LiveJsonWriter` formats numbers itself (Mono's `StringBuilder.Append(float)` allocates).
+- Presets (`LivePresets.cs`): JSON files in `StreamingAssets/presets`, scope `/` (limited to `presetRoots`,
+  `/Ballet` and `/Cameras`) or a container (group preset, paths relative, loadable onto another group). Numeric
+  values lerp (smoothstep), discrete ones (bool, enum, string, gradient, curve) switch at `switchAt`; addresses of
+  groups that do not exist yet are resolved when the manager creates them, and jump to their values. Manual SETs
+  release a value from the transition. `LiveServer.LoadPreset()` / `SavePreset()` with `presetName` / `presetTime`
+  serve Chataigne and Timeline signals.
+- Checked outside Unity with stub UnityEngine types (dotnet, netstandard2.1) and a Node WebSocket client; the first
+  check in the Unity Editor is still to be done.
 
 ### Gaussian splats (`Core/Runtime/Scripts/GaussianSplatting/`, `Core/Runtime/Scripts/OxiSplat/`)
 

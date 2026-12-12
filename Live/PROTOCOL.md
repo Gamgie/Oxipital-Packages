@@ -1,0 +1,138 @@
+# Oxipital Live protocol (version 1)
+
+`LiveServer` (package `com.gamgie.oxipital.live`) serves the open Unity scenes on one port (9020 by default), over
+HTTP and WebSocket. The format is [OSCQuery](https://github.com/Vidvox/OSCQueryProposal)'s JSON, extended for a live
+console (Golden Oxipital): values travel as JSON over the WebSocket instead of OSC packets, and there are commands
+for groups, presets and a binary position stream. It runs next to the Unity-OSCQuery server used by Chataigne; both
+read the same public fields, so Chataigne sessions keep working.
+
+The server runs in Play mode only. A throwaway test page is served at `http://<machine>:9020/console` (in the Editor;
+in a build, copy `Tools~/test-console.html` to `StreamingAssets/oxipital-live-console.html`), or open the file
+directly in a browser.
+
+## Addresses
+
+Built like OSCQuery's: `/` + GameObject names + component short class name + member name, e.g.
+`/Ballet/Orb Groups/Orb Group 1/OrbGroup/life`. Names are kept as they are (spaces included). Two siblings with the
+same name get ` 2`, ` 3`... appended.
+
+- Public instance fields of MonoBehaviours, of types float, double, int, bool, enum, Vector2, Vector3, Vector4, Color,
+  string, Gradient, AnimationCurve. Fields marked `[OSCQuery.DoNotExpose]` are left out (any attribute named
+  `DoNotExpose` or `NonLive`), as are other types (object references, arrays).
+- Public parameterless `void` methods of non-Unity components: triggers.
+- `Transform` (per object): `position`, `rotation` (Euler degrees), `scale`, all local.
+- Objects holding a `Dancer` (or subclass) are left out with their children: there are hundreds, and they are in the
+  position stream instead (configurable on the LiveServer).
+
+The structure is checked 4 times per second (every frame while a preset waits for groups to appear). A rename alone
+is noticed at the next structure change (reading names allocates).
+
+## HTTP
+
+- `GET /` or `GET /<address>`: the node in OSCQuery JSON, values included.
+- `GET /?HOST_INFO`: `{"NAME": "Oxipital Live", "OXI_PROTOCOL": 1, "OXI_STREAM_STRIDE": 40, "EXTENSIONS": {...}}`.
+- CORS is open (`Access-Control-Allow-Origin: *`).
+
+A node: `FULL_PATH`, and `CONTENTS` for a container or, for a parameter:
+
+| Key | Content |
+|---|---|
+| `TYPE` | OSC type tag: `f`, `i` (int, enum), `T` (bool), `ff` / `fff` / `ffff` (vectors, color), `s` (string, gradient, curve), `N` (trigger) |
+| `OXI_KIND` | `float`, `int`, `bool`, `enum`, `vector2`, `vector3`, `vector4`, `color`, `string`, `gradient`, `curve`, `trigger`; containers of a component have `"OXI_KIND": "component"` |
+| `ACCESS` | 1 read-only, 2 trigger, 3 read-write |
+| `VALUE` | `[value]` (one element, in the JSON value form below) |
+| `RANGE` | `[{"MIN": 0, "MAX": 1}]` from `[Range]` (one per component); enums `[{"VALS": [0, 1, ...]}]` |
+| `OXI_ENUM` | `[["UnlitOpaque", 0], ["UnlitAdditive", 1], ...]` |
+| `DESCRIPTION` | the `[Tooltip]` |
+
+## Values
+
+| Kind | JSON |
+|---|---|
+| float, int, bool, enum | a number (bool 0 / 1, enum its integer value) |
+| vector2/3/4 | `[x, y(, z(, w))]` |
+| color | `[r, g, b, a]`, linear, HDR (above 1) allowed |
+| string | a string |
+| gradient | `{"mode": 0, "colors": [[t, r, g, b], ...], "alphas": [[t, a], ...]}` |
+| curve | `{"keys": [[time, value, inTangent, outTangent], ...], "pre": wrapMode, "post": wrapMode}` |
+
+Numbers have at most 6 decimals.
+
+## WebSocket
+
+Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DATA": ...}`.
+
+### Client to Unity
+
+| COMMAND | DATA | Effect |
+|---|---|---|
+| `LISTEN` | address (`"/"` = everything) | receive `VALUES` for that branch (OSCQuery's LISTEN, by branch) |
+| `IGNORE` | address | stop a `LISTEN` |
+| `GET` | address | answered by `TREE` with the node |
+| `HOST_INFO` | | answered by `HOST_INFO` |
+| `SET` | `{"/address": value, ...}` | sets values (a trigger address calls it) |
+| `CALL` | address | calls a trigger |
+| `ADD` / `REMOVE` | a manager's address, e.g. `"/Ballet/Orb Groups"` | count + 1 / − 1 (the manager adds or removes its last group) |
+| `PRESET_LIST` | | answered by `PRESET_LIST` |
+| `PRESET_SAVE` | `{"name": "...", "scope": "/"}` | saves; answered by `PRESET_SAVED`, every client gets `PRESET_LIST` |
+| `PRESET_LOAD` | `{"name", "time": 2, "scope", "switchAt": 0.5, "ease": "smooth" \| "linear"}` | starts a transition; answered by `PRESET_LOADING` |
+| `PRESET_DELETE` | `{"name"}` | deletes the file; every client gets `PRESET_LIST` |
+| `STREAM` | rate in Hz (0 = off) | binary position stream; answered by `STREAM_LAYOUT` |
+
+### Unity to client
+
+| COMMAND | DATA |
+|---|---|
+| `VALUES` | `{"/address": value, ...}`: every listened value that changed since the last frame, whoever changed it (console, Chataigne, Timeline, scripts). Not echoed to the client that set it. Gradients and curves are checked once per second. |
+| `PATH_ADDED` / `PATH_REMOVED` | address: the highest node of a branch that appeared / disappeared (OSCQuery). `GET` it for its content. Sent to every client. |
+| `TREE`, `HOST_INFO`, `PRESET_LIST` (`[{"name", "scope", "saved"}]`), `PRESET_SAVED` (`{"name", "values"}`), `PRESET_LOADING` (`{"name", "values"}`), `STREAM_LAYOUT` | answers |
+| `ERROR` | message |
+
+## Presets
+
+JSON files in `StreamingAssets/presets` (configurable; relative to StreamingAssets or absolute), one per preset,
+named after it. They hold no machine path and travel with the project.
+
+```json
+{
+  "format": "oxipital-preset",
+  "version": 1,
+  "name": "Act 2 storm",
+  "scope": "/",
+  "saved": "2026-12-12T14:35:46Z",
+  "values": {
+    "/Ballet/Orb Groups/OrbManager/count": 2,
+    "/Ballet/Orb Groups/Orb Group 1/OrbGroup/life": 10,
+    ...
+  }
+}
+```
+
+- **Scope** `/` = a scene preset, limited to the LiveServer's preset roots (`/Ballet`, `/Cameras` by default: forces,
+  orbs, lights, camera). Another scope (e.g. `/Ballet/Orb Groups/Orb Group 2`) = a group preset; its paths are
+  stored relative to the scope (`/OrbGroup/life`), so loading it with another `scope` applies it to another group.
+- Not captured: triggers, read-only fields, Transforms (option), and the components listed in
+  `presetExcludeComponents` (LiveServer, Spout output, screenshot, optical flow input).
+- **Transition**: numeric values are interpolated over `time` (smoothstep, or linear); bool, enum, string, gradient
+  and curve switch at once at `switchAt` (0 = start, 1 = end). Group counts are values like the others: a manager's
+  count ramps, its new groups take their preset values as soon as they exist (they fade in with the usual count fade).
+  A value set during the transition (console, MIDI) leaves the transition. Loading another preset starts from where
+  the values are.
+- From Chataigne or a Timeline signal: `LiveServer.presetName`, `presetTime`, then `LoadPreset()` / `SavePreset()`.
+
+## Binary position stream
+
+After `STREAM`, Unity sends binary messages at the asked rate. `STREAM_LAYOUT` (again after every structure change)
+gives `{"stride": 40, "header": 16, "groups": ["/Ballet/Orb Groups/Orb Group 1", ...]}`.
+
+Little-endian. Header (16 bytes): `"OXPS"`, uint32 sequence, uint32 item count, float32 `Time.time`. Then per item
+(40 bytes): uint16 group (index in `groups`; `0xFFFF` = the main camera), uint16 index in the group, float32 position
+x y z (world), float32 rotation x y z w, float32 scale (lossy x; the camera's vertical field of view), float32 intensity
+(dancer `weight` x `intensity`; 1 for the camera).
+
+## Cost
+
+Per frame, with clients listening: one compiled getter per exposed numeric value and a float compare, no allocation
+(measured outside Unity: about 2 bytes per frame on average, from the gradient check once per second). Nothing is
+read when no client listens. Incoming messages are parsed on the main thread (they allocate, at the rate the console
+sends them). Sockets run on background threads.

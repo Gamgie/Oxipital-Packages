@@ -1,13 +1,15 @@
 # Oxipital Packages
 
-Les deux packages Unity du moteur Oxipital, à ajouter dans n'importe quel projet Unity 6 en HDRP :
+Les packages Unity du moteur Oxipital, à ajouter dans n'importe quel projet Unity 6 en HDRP :
 
 | Package | Contenu |
 |---|---|
 | **Oxipital Core** (`Core/`) | Ballet d'orbes en VFX Graph, forces, lumières, mode vie infinie, flux optique, splats, formes d'émetteurs de base |
 | **Oxipital Camera** (`Camera/`) | Modes orbital, vaisseau, capteur SOMI et spline, transitions Cinemachine, sortie Spout / Syphon, suivi du dôme |
+| **Oxipital Live** (`Live/`) | Pilotage depuis une console réseau (future Golden Oxipital) : serveur WebSocket, valeurs dans les deux sens, ajout et retrait de groupes, presets avec temps d'interpolation, positions pour une vue 3D. Voir [PROTOCOL.md](Live/PROTOCOL.md) |
 
-Les deux sont indépendants : on peut installer la caméra sans les particules, et inversement.
+Ils sont indépendants : on peut installer la caméra sans les particules, et inversement. Live ne dépend d'aucun des
+deux : il expose ce qu'il trouve dans la scène.
 Le projet de développement (scènes, module Chataigne, TouchDesigner) est [Oxipital-Engine](https://github.com/Gamgie/Oxipital-Engine).
 
 ## Ajouter Oxipital à un projet
@@ -25,6 +27,7 @@ Prérequis : Unity 6000.3 avec HDRP, et [Git LFS](https://git-lfs.com) installé
   "dependencies": {
     "com.gamgie.oxipital.core": "https://github.com/Gamgie/Oxipital-Packages.git?path=/Core#v1.7.5",
     "com.gamgie.oxipital.camera": "https://github.com/Gamgie/Oxipital-Packages.git?path=/Camera#v1.7.5",
+    "com.gamgie.oxipital.live": "https://github.com/Gamgie/Oxipital-Packages.git?path=/Live#v1.9.0",
     "org.nesnausk.gaussian-splatting": "https://github.com/aras-p/UnityGaussianSplatting.git?path=/package",
     "com.pfc.dome-tools": "0.8.1"
   }
@@ -37,10 +40,13 @@ Prérequis : Unity 6000.3 avec HDRP, et [Git LFS](https://git-lfs.com) installé
 2. Revenir dans Unity : les packages s'installent tout seuls. Les formes d'émetteurs de base sont copiées dans
    `Assets/StreamingAssets/emitters` au premier lancement (ou via le menu *Oxipital > Installer les émetteurs de base*).
 3. Glisser les prefabs **Ballet** (Oxipital Core) et **Cameras** (Oxipital Camera) dans la scène.
+4. Pour la console réseau (facultatif) : ajouter le composant *Oxipital > Live Server* sur un objet de la scène. En Play,
+   la page de test est sur `http://localhost:9020/console` (ou l'adresse de la machine depuis une autre). Les presets
+   sont enregistrés dans `Assets/StreamingAssets/presets`.
 
 ## Mettre à jour un projet
 
-Remplacer `#v1.7.5` par la nouvelle version dans les deux lignes du `manifest.json`. Un projet ne change jamais
+Remplacer `#v1.7.5` par la nouvelle version dans les lignes Oxipital du `manifest.json`. Un projet ne change jamais
 de version tout seul : un spectacle déjà monté reste figé tant qu'on ne le décide pas.
 
 ## Modifier le moteur

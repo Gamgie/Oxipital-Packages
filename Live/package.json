@@ -1,0 +1,13 @@
+{
+  "name": "com.gamgie.oxipital.live",
+  "version": "1.9.0",
+  "displayName": "Oxipital Live",
+  "description": "Pilotage en direct d'Oxipital depuis une console réseau (Golden Oxipital) : serveur WebSocket au format OSCQuery étendu (structure dynamique, valeurs dans les deux sens, dégradés et courbes, commandes), presets avec temps d'interpolation, flux binaire des positions pour une vue 3D. Fonctionne à côté du serveur OSCQuery de Chataigne.",
+  "unity": "6000.3",
+  "author": {
+    "name": "Gamgie",
+    "url": "https://github.com/Gamgie"
+  },
+  "documentationUrl": "https://github.com/Gamgie/Oxipital-Packages/blob/main/Live/PROTOCOL.md",
+  "dependencies": {}
+}
