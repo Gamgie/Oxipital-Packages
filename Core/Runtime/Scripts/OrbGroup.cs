@@ -656,6 +656,9 @@ namespace Oxipital
             // Only spawn what fits in the free capacity : the VFX silently drops particles spawned when it is full
             // (e.g. finite particles still fading out after switching to infinite life). The rest comes on the next frames.
             while (recentSpawns.Count > 0 && Time.time - recentSpawns.Peek().time > SPAWN_READBACK_DELAY) recentSpawnCount -= recentSpawns.Dequeue().count;
+            // Reading the spawner of an effect without asset, or whose systems are not there (asset being reimported,
+            // e.g. right after the package moved), crashed the Editor in native code (VFXSpawnerState.spawnCount)
+            if (vfx.visualEffectAsset == null || !vfx.HasSystem(spawnSystemID) || !vfx.HasSystem(orbSystemID)) return;
             vfx.GetSpawnSystemInfo(spawnSystemID, spawnerState);
             addRecentSpawn((int)spawnerState.spawnCount);
 
