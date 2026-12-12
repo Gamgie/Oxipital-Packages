@@ -40,7 +40,7 @@ namespace Oxipital.Live
         [SerializeField, Tooltip("What a scene preset captures (addresses).")]
         string[] presetRoots = { "/Ballet", "/Cameras" };
         [SerializeField, Tooltip("Components never captured in presets (short class names).")]
-        string[] presetExcludeComponents = { "LiveServer", "CameraSpoutManager", "SpoutFeedback", "Screenshot", "OpticalFlowManager", "OpticalFlowSource" };
+        string[] presetExcludeComponents = { "LiveServer", "CameraSpoutManager", "SpoutFeedback", "Screenshot", "OpticalFlowManager", "OpticalFlowSource", "CameraProjection" };
         [SerializeField, Tooltip("Capture Transform position / rotation / scale in presets.")]
         bool presetCaptureTransforms = false;
 

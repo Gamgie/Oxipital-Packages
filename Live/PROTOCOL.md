@@ -112,7 +112,8 @@ named after it. They hold no machine path and travel with the project.
   orbs, lights, camera). Another scope (e.g. `/Ballet/Orb Groups/Orb Group 2`) = a group preset; its paths are
   stored relative to the scope (`/OrbGroup/life`), so loading it with another `scope` applies it to another group.
 - Not captured: triggers, read-only fields, Transforms (option), and the components listed in
-  `presetExcludeComponents` (LiveServer, Spout output, screenshot, optical flow input).
+  `presetExcludeComponents` (LiveServer, Spout output, screenshot, optical flow input, `CameraProjection`: the
+  projection mode belongs to the venue, not to the preset).
 - **Transition**: numeric values are interpolated over `time` (smoothstep, or linear); bool, enum, string, gradient
   and curve switch at once at `switchAt` (0 = start, 1 = end). Group counts are values like the others: a manager's
   count ramps, its new groups take their preset values as soon as they exist (they fade in with the usual count fade).

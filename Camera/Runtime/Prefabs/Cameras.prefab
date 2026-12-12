@@ -619,6 +619,7 @@ GameObject:
   - component: {fileID: 7420833268190230354}
   - component: {fileID: 5971014947273459008}
   - component: {fileID: 8572104478606739888}
+  - component: {fileID: 2846150382914410577}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -1522,3 +1523,29 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 504e8050bb7912a469a7cb3861808b80, type: 3}
   m_PrefabInstance: {fileID: 7398112280982353082}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2846150382914410577
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3074968854005077967}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 407b14f4d1dd4009a9cd0f7a699ddd43, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Gamgie.Oxipital.Camera::Oxipital.CameraProjection
+  mode: 0
+  outputWidth: 2048
+  outputHeight: 2048
+  autoAspect: 1
+  faceResolution: 1024
+  domeTilt: 0
+  cylinderAngle: 360
+  cylinderVerticalFov: 60
+  rotation: 0
+  seamOverlap: 2
+  sourceCamera: {fileID: 4592129141062553480}
+  shader: {fileID: 4800000, guid: 787dfa558d204b04b366f42f12e9457e, type: 3}
+  outputFormat: 0
+  faceFormat: 2

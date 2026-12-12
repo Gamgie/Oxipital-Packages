@@ -21,7 +21,7 @@ namespace Oxipital.Live
             /// <summary>What a scene preset ("/" scope) captures.</summary>
             public string[] roots = { "/Ballet", "/Cameras" };
             /// <summary>Components never captured (output, server and machine settings).</summary>
-            public string[] excludeComponents = { "LiveServer", "CameraSpoutManager", "SpoutFeedback", "Screenshot", "OpticalFlowManager", "OpticalFlowSource" };
+            public string[] excludeComponents = { "LiveServer", "CameraSpoutManager", "SpoutFeedback", "Screenshot", "OpticalFlowManager", "OpticalFlowSource", "CameraProjection" };
             /// <summary>Capture Transform position / rotation / scale (off: scripts move most of them).</summary>
             public bool captureTransforms = false;
         }
