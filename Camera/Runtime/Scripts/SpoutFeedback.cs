@@ -17,9 +17,12 @@ namespace Oxipital
         [Tooltip("The output to show. Empty: the sender's texture (older scenes).")]
         public CameraSpoutManager spoutManager;
         public SpoutSender spout;
+        [Tooltip("Play mode: fit the preview in the window at the output's own aspect (black bars), so a dome, an equirectangular or a room output is not stretched. Off: stretched to the RawImage's rect.")]
+        public bool keepAspect = true;
 
         CameraController cameraController;
         RawImage image;
+        Vector2 m_fittedFor;
 
         public void OnEnable()
         {
@@ -47,6 +50,29 @@ namespace Oxipital
             bool show = texture != null;
             if (image.enabled != show)
                 image.enabled = show;
+            if (show && keepAspect && Application.isPlaying)
+                FitAspect(texture.width, texture.height);
+        }
+
+        // Centred in the parent at the texture's aspect (Play mode only: in edit mode it would change the saved scene)
+        void FitAspect(int width, int height)
+        {
+            RectTransform rect = image.rectTransform;
+            var parent = rect.parent as RectTransform;
+            if (parent == null || width <= 0 || height <= 0)
+                return;
+            Vector2 area = parent.rect.size;
+            var key = new Vector2(area.x * 100000f + width, area.y * 100000f + height);
+            if (key == m_fittedFor)
+                return;
+            m_fittedFor = key;
+            float aspect = (float)width / height;
+            Vector2 size = area.x / area.y > aspect ? new Vector2(area.y * aspect, area.y) : new Vector2(area.x, area.x / aspect);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = size;
+            rect.localScale = Vector3.one;
+            rect.localRotation = Quaternion.identity;
         }
 
         void OnDisable()

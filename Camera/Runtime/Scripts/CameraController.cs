@@ -45,9 +45,13 @@ namespace Oxipital
         // Optional : object shown with the spaceship camera
         public GameObject xWing;
 
-        [Header("Full Dome Controller")]
+        // Legacy: the pfc Dome Tools rig (Dome Creator). Replaced by CameraProjection (Dome180 / Dome210 / DomeWarp on
+        // Main Camera); kept while projects still use it (Soledad's film). Not marked [Obsolete]: that would warn in
+        // this package and in those projects.
+        [Header("Legacy dome (Dome Tools)")]
+        [Tooltip("Obsolete, replaced by CameraProjection on Main Camera. On: the pfc Dome Tools rig renders (Main Camera off). Read once, when this component is enabled.")]
         public bool isFullDome = false;
-        // Optional outside of dome scenes
+        [Tooltip("Obsolete, replaced by CameraProjection. The Dome Tools rig, switched off when isFullDome is off. Optional.")]
         public GameObject domeCameraRig;
 
         private List<CameraMovement> _cameraList;

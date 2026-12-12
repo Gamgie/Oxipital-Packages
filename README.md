@@ -5,7 +5,7 @@ Les deux packages Unity du moteur Oxipital, à ajouter dans n'importe quel proje
 | Package | Contenu |
 |---|---|
 | **Oxipital Core** (`Core/`) | Ballet d'orbes en VFX Graph, forces, lumières, mode vie infinie, flux optique, splats, formes d'émetteurs de base |
-| **Oxipital Camera** (`Camera/`) | Modes orbital, vaisseau, capteur SOMI et spline, transitions Cinemachine, sortie Spout / Syphon, suivi du dôme |
+| **Oxipital Camera** (`Camera/`) | Modes orbital, vaisseau, capteur SOMI et spline, transitions Cinemachine, sortie Spout / Syphon, modes de projection (dôme 180 / 210, dôme warp à une caméra, équirectangulaire, cylindre, salle immersive Room aux dimensions réglables), mires de test par mode, suivi du dôme (ancien rig) |
 
 Les deux sont indépendants : on peut installer la caméra sans les particules, et inversement.
 Le projet de développement (scènes, module Chataigne, TouchDesigner) est [Oxipital-Engine](https://github.com/Gamgie/Oxipital-Engine).
@@ -31,7 +31,7 @@ Prérequis : Unity 6000.3 avec HDRP, et [Git LFS](https://git-lfs.com) installé
 }
 ```
 
-   Les deux dernières lignes sont facultatives : la première pour les splats gaussiens, la seconde pour le dôme.
+   Les deux dernières lignes sont facultatives : la première pour les splats gaussiens, la seconde pour l'ancien rig de dôme (`DomeCameraRigFollow`). Les modes de projection d'Oxipital Camera (composant `CameraProjection` sur la Main Camera) n'en ont pas besoin.
    Si le fichier a déjà ces sections, ajouter seulement les lignes manquantes.
 
 2. Revenir dans Unity : les packages s'installent tout seuls. Les formes d'émetteurs de base sont copiées dans

@@ -8,6 +8,7 @@ namespace Oxipital
     /// (CinemachineCore.CameraUpdatedEvent), so the dome renders this frame's pose. Following in Update showed the
     /// previous frame's pose: each frame moved by the last frame's step, which jittered with the frame time.
     /// LateUpdate (run late) covers a camera that Cinemachine does not drive.
+    /// Legacy (Dome Tools rig): replaced by CameraProjection (Dome180 / Dome210 / DomeWarp); kept while projects use it.
     /// </summary>
     [DefaultExecutionOrder(10000)]
     public class DomeCameraRigFollow : MonoBehaviour

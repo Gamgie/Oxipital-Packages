@@ -250,6 +250,9 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   Cinemachine blend starts smoothly instead of snapping. It also drives shared FOV/ortho/noise/transition-time
   parameters into whichever camera is active, and toggles `isFullDome` for dome-rig output. `xWing` (the model
   shown with the spaceship camera, `Camera/Runtime/Models/XWing`) and `domeCameraRig` are optional.
+  `isFullDome` and `domeCameraRig` are legacy (1.8.0, header "Legacy dome (Dome Tools)", tooltips): replaced by
+  `CameraProjection`, kept while projects still use the pfc rig (Soledad's film). Deliberately not `[Obsolete]`
+  (warnings in this package's own code and in those projects); do not rename them (scene data, Chataigne).
   `renderMainWindow` is exposed to Chataigne but drives nothing. It used to show or hide Graphy through an object
   tagged "Tools Manager" that no scene ever had, so Chataigne sessions keep it off: do not wire it to anything
   without checking them (Graphy is shown by the host project's `ToolsManager.activateGraphy`).
@@ -329,7 +332,66 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
     `rollSpeed`, from the view it took over.
   - Drift: brownian (3-octave simplex) wandering of position and view, seeded by `driftSeed` and timed by
     `Time.deltaTime`, so a Recorder render repeats (Cinemachine's Perlin noise reseeds at random each run).
-- `DomeCameraRigFollow` re-targets a dome rig transform to follow a camera target, compensating for the
+- `CameraProjection` (1.8.0, on `Main Camera` in `Cameras.prefab`; the Engine scenes have their own Main Camera, add it
+  there) gives the main camera MapGyver-like projection modes: `Standard` (nothing changes), `Dome180` / `Dome210`
+  (angular fisheye, `domeTilt` 0 = zenith up with the front at the bottom of the image, 90 = looking forward),
+  `Equirectangular`, `Cylinder` (`cylinderAngle`, `cylinderVerticalFov`), `Room` (below), `DomeWarp` (pfc Dome Tools' single-camera mode: one perspective camera `warpHeight` dome radii,
+  0.4 by default, below the dome's base looking up its axis, fov 2 atan(1 / warpHeight), `warpResolution` square,
+  warped by the shader into the 180 degree fisheye through the base plane; one render instead of five and
+  post-processing runs once on one image, so no seams, but it approximates the fisheye from below the centre and
+  undersamples the horizon; `domeTilt` and `rotation` apply, no face texture is allocated). `autoAspect` (on) derives the output height from `outputWidth` at the mode's ratio (dome 1:1,
+  equirectangular 2:1, room = sum of the enabled walls' widths / tallest wall, cylinder angle / (2 tan(vfov/2))).
+  - `Room` is an immersive room (CAVE): `roomWidth` x `roomHeight` x `roomDepth` metres, the source camera standing
+    at `viewerPosition` (metres from the floor's centre, default eye height 1.6 m; its forward = the front wall), one
+    bool per wall (`frontWall`, `leftWall`, `rightWall`, `backWall` on, `floor`, `ceiling` off). Each enabled wall
+    uses the face camera of its direction (indices front, right, back, left, up = ceiling, down = floor) with an
+    off-axis `projectionMatrix` (`Matrix4x4.Frustum` through the wall's rectangle from the viewer, HDRP honours it;
+    checked: the scene sphere's horizon runs straight across the four walls), so the image is right on the physical
+    wall from the viewer's place. Output: the enabled walls side by side (left, front, right, back, floor, ceiling),
+    bottom aligned, same pixels per metre (the shader reads `_RoomCell[6]` uv rectangles); each wall's own texture,
+    at its own size, is in `FaceTextures` (for one output per projector). Floor image: the front wall at its top;
+    ceiling: the front at its bottom. Leaving Room resets the face cameras' projection matrices. A wall the viewer
+    stands on or outside of is skipped.
+  - Test patterns (`testPattern`, append-only enum `Off`, `Output`, `Scene`). `Output`: the shader draws the mode's
+    test card instead of the image (the cameras still render). **Standard and Room cards** (1.8.0, after Gamgie's
+    16:9 card): drawn once into a RenderTexture (`m_card`) whenever their `CardKey` changes (mode, units, size, grid,
+    room, logo), then only sampled by the composite pass: shader pass 1 draws the background, pass 2 a mesh of label
+    boxes and glyphs (`PatternCard`, glyphs rasterised at about their shown size, so text stays sharp), pass 3 the
+    logo. Standard, drawn over the source camera's image in `endCameraRendering` at its real pixel size (screen or the
+    Spout texture): black, square grid from the centre in thin red lines, blue every `CardMajor` squares, thick red
+    every two and through the centre, a white circle of the height in the middle and one each side, colour bars,
+    2 px green border, column numbers and row letters (A.. up, a.. down) on the edges, "Oxipital", size, ratio,
+    squares count, logo. Room: per wall in its colour, name, size, grid, diagonals, circle, bars, logo. Units
+    (`patternUnits`, Pixels / Metric, fields added at the end of the component): Pixels = squares of `gridPixels`
+    (0 = auto: Standard h/32, Room tallest wall/16), size in px; Metric = squares of `gridMetres` (Standard: metres from
+    `screenWidth`, the projected image's width; Room: the room's own metres), size in metres then px, blue every metre.
+    Logo: the `logo` field, else `Resources/OxipitalGamgieLogo.png` (the GAMGIE wordmark, 1024 x 400, white on
+    transparent, from Gamgie's kDrive `gamgie_logo_white.png`); a white-on-black image works too (alpha =
+    brightness). Domes / equirectangular / cylinder: azimuth / elevation grid of the scene's
+    directions (rings every 10 degrees, horizon thick, spokes every 10 / 30, FRONT red, RIGHT green, BACK blue, LEFT
+    yellow, both in tint and label), edge circle, mode and size. Dome Warp shows the ideal fisheye (the card does not
+    go through the warp camera). Their text has no font asset: `PatternText` rasterises the built-in
+    `LegacyRuntime.ttf` dynamic font and passes glyph quads (`_GlyphRect`/`_GlyphUV0`/`_GlyphUV1`/`_GlyphColor`, at
+    most 192 glyphs, 24 dark boxes) to the shader; labels are rebuilt only when the mode, a parameter or the size
+    changes (`Font.textureRebuilt` too); labels crossing the seam of a 360 image are drawn on both sides.
+    `Scene`: a `Projection Test Sphere` (DontSave, inside-facing UV sphere, HDRP Unlit emissive, exposure weight 0)
+    around the source camera, world aligned, following its position, radius half its far plane (max 500 m), with an
+    equirectangular grid drawn once into a 4096 x 2048 texture (labels `FRONT +Z`, `RIGHT +X`, ... at 0 and
+    +-60 degrees): checks the whole render path (faces, seams, warp, off-axis walls) in every mode, Standard
+    included; removed when off. The composite material's face and warp textures are bound again every frame (a
+    reimport of the shader during Play cleared them: the output turned flat 50 % grey), and the output is written
+    opaque (alpha 1: it is shown through a RawImage and sent over Spout). `LateUpdate` allocates nothing in any mode / pattern (measured: 0 B over 100 calls). While a mode is on, one face camera (front when
+  rendered; Dome Warp: its camera) takes the MainCamera tag (VFX Graph warns without an active MainCamera). A new mode goes at the END of the enum. Outside Standard it switches the source camera off and
+  renders up to six 90 degree face cameras (children of it, created in Play mode, `DontSave`, settings copied from it
+  and its `HDAdditionalCameraData`) into HDR (`ARGBHalf`) textures, then `Shaders/CameraProjection.shader` composes
+  them into `OutputTexture` in `RenderPipelineManager.endContextRendering`. Only the faces the mode sees render
+  (`UpdateState` samples the output on a 64 x 64 grid, only when a parameter changes; the C# `Direction` / `UV` and
+  the shader must stay in sync). `CameraSpoutManager` sends `OutputTexture` instead of its own texture while a mode
+  is on. Each face is a full HDRP render (GPU cost x faces) and screen-space effects run per face: automatic
+  exposure, vignette, lens distortion, DoF or a wide bloom show at face borders. It replaces `com.pfc.dome-tools`
+  (8-bit `RenderToCubemap`, a coroutine per frame, fisheye only) once validated on a real dome; until then the old
+  rig stays in Engine's dome scene.
+- `DomeCameraRigFollow` (legacy since 1.8.0, replaced by `CameraProjection`) re-targets a dome rig transform to follow a camera target, compensating for the
   `com.pfc.dome-tools` rig being offset from the projection center (the dome-tools package itself is only
   needed by projects with dome scenes, it is not a dependency of the package). It follows right after the brain
   has moved the camera (`CinemachineCore.CameraUpdatedEvent`, plus a late `LateUpdate`): following in `Update`
@@ -342,8 +404,9 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   the camera renders into the texture, so its child `Spout Preview` (1.7.3, under `Unity Spout Oxipital` since
   1.7.5 so the two switch off together; a Screen Space Overlay canvas, sorting order -100, under any other UI) shows it full screen through a RawImage driven by
   `SpoutFeedback` (`[ExecuteAlways]`, reads `CameraSpoutManager.OutputTexture`, so Syphon too; hidden when there is
-  no texture, since an empty RawImage draws white, and in a full dome). The preview is stretched to the window: a
-  window of another aspect than the output deforms it, the output itself is not. Deactivating
+  no texture, since an empty RawImage draws white, and in a full dome). In Play mode (`keepAspect`, on, 1.8.0) the
+  preview is fitted in the window at the output's aspect with black bars (a Room output of 2048 x 307 was stretched
+  to fill 16:9); off, or in edit mode, it is stretched to its rect (the output itself never is). Deactivating
   `Unity Spout Oxipital` gives the camera back to the screen and frees the texture (`OnDisable`). Off in a full dome (`isFullDome`). The texture is `DontSave`
   (it used to be saved into the scene through the camera's Target Texture) and released when its size changes.
   The Spout input (`SpoutReceiver` "Oxipital_InputTexture" into Core's `InputTexture`) stays in the scenes: it
