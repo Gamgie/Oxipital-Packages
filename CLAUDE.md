@@ -419,7 +419,8 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
 
 `LiveServer` (component, *Oxipital > Live Server*, Play mode only, port 9020) serves the scene to a live console; the
 protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQuery: Chataigne is unaffected.
-- `LiveTree` builds the address tree like OSCQuery (`/Object/Child/ComponentShortName/field`, public fields of
+- `LiveTree` builds the address tree like OSCQuery (`/Object/Child/ComponentShortName/field`, from `OSCQuery.rootObject`
+  found by reflection, names sanitised the same way: spaces to `_`, no parentheses; public fields of
   supported types without `DoNotExpose`, public parameterless methods of non-Unity components as triggers, plus
   each object's Transform). Objects with a `Dancer` are left out and go into the binary position stream instead.
   Structure changes are found by a hash of instance IDs and component counts every 0.25 s (no names: reading them
@@ -438,8 +439,9 @@ protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQu
   groups that do not exist yet are resolved when the manager creates them, and jump to their values. Manual SETs
   release a value from the transition. `LiveServer.LoadPreset()` / `SavePreset()` with `presetName` / `presetTime`
   serve Chataigne and Timeline signals.
-- Checked outside Unity with stub UnityEngine types (dotnet, netstandard2.1) and a Node WebSocket client; the first
-  check in the Unity Editor is still to be done.
+- Checked outside Unity with stub UnityEngine types (dotnet, netstandard2.1) and a Node WebSocket client, then in
+  the Engine (2026-12-12, scene Oxipital HDRP): compiles clean, protocol OK, LateUpdate 0.1 ms mean with a listener,
+  ~34 B/frame of garbage on average, all from the once-a-second gradient check (8 OrbGroup gradients).
 
 ### Gaussian splats (`Core/Runtime/Scripts/GaussianSplatting/`, `Core/Runtime/Scripts/OxiSplat/`)
 

@@ -13,8 +13,10 @@ directly in a browser.
 ## Addresses
 
 Built like OSCQuery's: `/` + GameObject names + component short class name + member name, e.g.
-`/Ballet/Orb Groups/Orb Group 1/OrbGroup/life`. Names are kept as they are (spaces included). Two siblings with the
-same name get ` 2`, ` 3`... appended.
+`/Ballet/Orb_Groups/Orb_Group_1/OrbGroup/life`, the same addresses as Unity-OSCQuery (so as Chataigne's): spaces in
+names become `_` and parentheses are dropped. The root is the `rootObject` of the scene's OSCQuery component (its
+children are at `/`), or the LiveServer's own `rootObject`; without either, every root object of the scenes. Two
+siblings with the same name get `_2`, `_3`... appended (Unity-OSCQuery keeps one of them).
 
 - Public instance fields of MonoBehaviours, of types float, double, int, bool, enum, Vector2, Vector3, Vector4, Color,
   string, Gradient, AnimationCurve. Fields marked `[OSCQuery.DoNotExpose]` are left out (any attribute named
@@ -72,7 +74,7 @@ Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DAT
 | `HOST_INFO` | | answered by `HOST_INFO` |
 | `SET` | `{"/address": value, ...}` | sets values (a trigger address calls it) |
 | `CALL` | address | calls a trigger |
-| `ADD` / `REMOVE` | a manager's address, e.g. `"/Ballet/Orb Groups"` | count + 1 / − 1 (the manager adds or removes its last group) |
+| `ADD` / `REMOVE` | a manager's address, e.g. `"/Ballet/Orb_Groups"` | count + 1 / − 1 (the manager adds or removes its last group) |
 | `PRESET_LIST` | | answered by `PRESET_LIST` |
 | `PRESET_SAVE` | `{"name": "...", "scope": "/"}` | saves; answered by `PRESET_SAVED`, every client gets `PRESET_LIST` |
 | `PRESET_LOAD` | `{"name", "time": 2, "scope", "switchAt": 0.5, "ease": "smooth" \| "linear"}` | starts a transition; answered by `PRESET_LOADING` |
@@ -101,15 +103,15 @@ named after it. They hold no machine path and travel with the project.
   "scope": "/",
   "saved": "2026-12-12T14:35:46Z",
   "values": {
-    "/Ballet/Orb Groups/OrbManager/count": 2,
-    "/Ballet/Orb Groups/Orb Group 1/OrbGroup/life": 10,
+    "/Ballet/Orb_Groups/OrbManager/count": 2,
+    "/Ballet/Orb_Groups/Orb_Group_1/OrbGroup/life": 10,
     ...
   }
 }
 ```
 
 - **Scope** `/` = a scene preset, limited to the LiveServer's preset roots (`/Ballet`, `/Cameras` by default: forces,
-  orbs, lights, camera). Another scope (e.g. `/Ballet/Orb Groups/Orb Group 2`) = a group preset; its paths are
+  orbs, lights, camera). Another scope (e.g. `/Ballet/Orb_Groups/Orb_Group_2`) = a group preset; its paths are
   stored relative to the scope (`/OrbGroup/life`), so loading it with another `scope` applies it to another group.
 - Not captured: triggers, read-only fields, Transforms (option), and the components listed in
   `presetExcludeComponents` (LiveServer, Spout output, screenshot, optical flow input, `CameraProjection`: the
@@ -124,7 +126,7 @@ named after it. They hold no machine path and travel with the project.
 ## Binary position stream
 
 After `STREAM`, Unity sends binary messages at the asked rate. `STREAM_LAYOUT` (again after every structure change)
-gives `{"stride": 40, "header": 16, "groups": ["/Ballet/Orb Groups/Orb Group 1", ...]}`.
+gives `{"stride": 40, "header": 16, "groups": ["/Ballet/Orb_Groups/Orb_Group_1", ...]}`.
 
 Little-endian. Header (16 bytes): `"OXPS"`, uint32 sequence, uint32 item count, float32 `Time.time`. Then per item
 (40 bytes): uint16 group (index in `groups`; `0xFFFF` = the main camera), uint16 index in the group, float32 position

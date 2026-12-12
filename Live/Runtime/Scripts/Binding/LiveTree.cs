@@ -48,6 +48,9 @@ namespace Oxipital.Live
             public string[] excludeComponents = { "Dancer" };
             /// <summary>Among the excluded objects, those holding one of these types go into the position stream.</summary>
             public string[] streamComponents = { "Dancer" };
+            /// <summary>Object whose children and components are at "/" (like OSCQuery.rootObject). Null: every
+            /// root object of the open scenes.</summary>
+            public GameObject rootObject;
         }
 
         public readonly Settings settings;
@@ -82,6 +85,11 @@ namespace Oxipital.Live
         void CollectRoots()
         {
             roots.Clear();
+            if (settings.rootObject != null)
+            {
+                roots.Add(settings.rootObject);
+                return;
+            }
             for (int s = 0; s < SceneManager.sceneCount; s++)
             {
                 Scene scene = SceneManager.GetSceneAt(s);
@@ -142,7 +150,8 @@ namespace Oxipital.Live
             Root = new LiveNode { name = "", path = "/", children = new List<LiveNode>() };
             NodesByPath["/"] = Root;
             CollectRoots();
-            foreach (GameObject go in roots) AddObject(Root, go, -1);
+            if (settings.rootObject != null) AddContents(Root, settings.rootObject);
+            else foreach (GameObject go in roots) AddObject(Root, go, -1);
 
             current = new float[Math.Max(NumericCount, 1)];
             sent = new float[current.Length];
@@ -167,10 +176,14 @@ namespace Oxipital.Live
             if (parent.Child(name) == null) return name;
             for (int i = 2; ; i++)
             {
-                string candidate = name + " " + i;
+                string candidate = name + "_" + i;
                 if (parent.Child(candidate) == null) return candidate;
             }
         }
+
+        /// <summary>Same rule as Unity-OSCQuery (OSCQuery.cs): spaces become "_", parentheses are dropped, so
+        /// the addresses are the ones Chataigne uses.</summary>
+        public static string SafeName(string name) => name.Replace(" ", "_").Replace("(", "").Replace(")", "");
 
         static LiveNode AddChild(LiveNode parent, string name, bool isComponent)
         {
@@ -214,9 +227,15 @@ namespace Oxipital.Live
                 return;
             }
 
-            LiveNode node = AddChild(parent, go.name, false);
+            LiveNode node = AddChild(parent, SafeName(go.name), false);
             NodesByPath[node.path] = node;
+            AddContents(node, go);
+        }
 
+        /// <summary>The components and children of an object, under node.</summary>
+        void AddContents(LiveNode node, GameObject go)
+        {
+            go.GetComponents(components);
             if (settings.exposeTransforms) AddComponent(node, "Transform", go.transform, TransformMembers());
 
             // components is reused by the recursion: copy the behaviours first

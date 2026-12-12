@@ -1,0 +1,64 @@
+using System; using System.Collections.Generic; using System.Reflection; using System.Threading;
+using UnityEngine; using UnityEngine.SceneManagement; using Oxipital.Live;
+
+public class Dancer : MonoBehaviour { public float weight = 1, intensity = 0.5f, size = 1; }
+public class FakeOrbGroup : MonoBehaviour {
+    public enum RenderType { UnlitOpaque, UnlitAdditive, LitCube }
+    [Range(0, 120)] public float life = 20;
+    [Tooltip("tip")] public RenderType renderType = RenderType.UnlitAdditive;
+    public bool infiniteLife;
+    public Color color = Color.white;
+    public Vector3 emitterScale = Vector3.one;
+    public string textureName = "";
+    public Gradient colorOverLife = new Gradient();
+    public int maxInfiniteParticles = 100000;
+    [global::OSCQuery.DoNotExpose] public float hidden;
+    public float totalParticles; // moved by "Unity"
+    public void ResetGroup() { life = 1; }
+}
+public class OrbManager : MonoBehaviour {
+    [Range(0, 16)] public float count = 1;
+    public List<GameObject> items = new List<GameObject>();
+    public void Tick() {
+        while (Mathf.RoundToInt((float)Math.Ceiling(count)) > items.Count) {
+            var g = new GameObject("Orb Group " + (items.Count + 1)); g.transform.SetParent(transform); g.AddComponent<FakeOrbGroup>();
+            for (int i = 0; i < 3; i++) { var d = new GameObject("Dancer"); d.transform.SetParent(g.transform); d.AddComponent<Dancer>(); }
+            items.Add(g);
+        }
+        while ((int)Math.Ceiling(count) < items.Count) { UnityEngine.Object.Destroy(items[items.Count - 1]); items.RemoveAt(items.Count - 1); }
+    }
+}
+namespace Fake { public class OSCQuery : MonoBehaviour { public GameObject rootObject; } }
+public class CameraController : MonoBehaviour { public enum CameraMovementType { Orbital, Spaceship, Sensor } public CameraMovementType cameraMovementType; [Range(1,179)] public float fov = 60; }
+
+static class Program {
+    static void Main() {
+        var ballet = new GameObject("Ballet"); var orbs = new GameObject("Orb Groups"); orbs.transform.SetParent(ballet.transform);
+        var mgr = orbs.AddComponent<OrbManager>(); mgr.Tick();
+        var cams = new GameObject("Cameras"); var cc = new GameObject("Camera Controller"); cc.transform.SetParent(cams.transform); cc.AddComponent<CameraController>();
+        var live = new GameObject("Oxipital Live"); var server = live.AddComponent<LiveServer>();
+        var rootScene = new GameObject("Root Scene"); ballet.transform.SetParent(rootScene.transform); cams.transform.SetParent(rootScene.transform);
+        var oscq = new GameObject("OSCQuery"); oscq.AddComponent<Fake.OSCQuery>().rootObject = rootScene;
+        SceneManager.Roots.AddRange(new[] { rootScene, oscq, live });
+        Call(server, "OnEnable");
+        var upd = D(server, "Update"); var late = D(server, "LateUpdate"); long invokeCost = 0;
+        var start = DateTime.Now; long measured = 0; int frames = 0, mframes = 0;
+        while (true) {
+            float t = (float)(DateTime.Now - start).TotalSeconds; Time.time = t; Time.unscaledTime = t;
+            lock (typeof(Program)) {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                upd(); long mid1 = GC.GetAllocatedBytesForCurrentThread(); mgr.Tick();
+                foreach (var g in mgr.items) { var og = (FakeOrbGroup)g.GetComponent(typeof(FakeOrbGroup)); if (og != null) og.totalParticles = (float)Math.Floor(t * 10); }
+                long mid2 = GC.GetAllocatedBytesForCurrentThread();
+                late();
+                long a = GC.GetAllocatedBytesForCurrentThread() - mid2 + (mid1 - before) - 2 * invokeCost; long unused = GC.GetAllocatedBytesForCurrentThread() - before;
+                frames++; if (t > 4) { measured += a; mframes++; }
+                if (mframes == 300) Console.WriteLine($"ALLOC: {measured / 300.0:F0} bytes/frame over 300 frames (incl. reflection Invoke + fake scene)");
+            }
+            Thread.Sleep(16);
+        }
+    }
+    static Action D(object o, string m) => (Action)Delegate.CreateDelegate(typeof(Action), o, o.GetType().GetMethod(m, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public));
+    static void Call(object o, string m) => o.GetType().GetMethod(m, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Invoke(o, null);
+}
+namespace UnityEngine { public static class GOExt { public static Component GetComponent(this GameObject g, Type t) { var l = new List<Component>(); g.GetComponents(l); return l.Find(c => t.IsInstanceOfType(c)); } } }

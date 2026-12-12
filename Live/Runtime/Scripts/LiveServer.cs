@@ -45,6 +45,8 @@ namespace Oxipital.Live
         bool presetCaptureTransforms = false;
 
         [Header("Tree")]
+        [SerializeField, Tooltip("Object whose children are at \"/\". Empty: the rootObject of the scene's OSCQuery component, so the addresses are Chataigne's; without one, every root object of the scene.")]
+        GameObject rootObject;
         [SerializeField, Tooltip("Expose each object's Transform (position, rotation, scale).")]
         bool exposeTransforms = true;
         [SerializeField, Tooltip("Objects holding one of these components are left out of the tree, with their children (short class names, subclasses included).")]
@@ -105,6 +107,7 @@ namespace Oxipital.Live
                 exposeTransforms = exposeTransforms,
                 excludeComponents = excludeComponents,
                 streamComponents = streamComponents,
+                rootObject = rootObject != null ? rootObject : FindOscQueryRoot(),
             });
             presets = new LivePresetStore(new LivePresetStore.Settings
             {
@@ -134,6 +137,28 @@ namespace Oxipital.Live
             server?.Stop();
             server = null;
             player.Stop();
+        }
+
+        // The rootObject of Unity-OSCQuery's component, read by reflection (no dependency on its package)
+        static GameObject FindOscQueryRoot()
+        {
+            var behaviours = new List<MonoBehaviour>();
+            for (int s = 0; s < UnityEngine.SceneManagement.SceneManager.sceneCount; s++)
+            {
+                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(s);
+                if (!scene.isLoaded) continue;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    root.GetComponentsInChildren(true, behaviours);
+                    foreach (MonoBehaviour b in behaviours)
+                    {
+                        if (b == null || b.GetType().Name != "OSCQuery") continue;
+                        var field = b.GetType().GetField("rootObject");
+                        if (field != null && field.GetValue(b) is GameObject go && go != null) return go;
+                    }
+                }
+            }
+            return null;
         }
 
         static string LocalAddresses()
