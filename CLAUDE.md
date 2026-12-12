@@ -267,6 +267,12 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   `renderMainWindow` is exposed to Chataigne but drives nothing. It used to show or hide Graphy through an object
   tagged "Tools Manager" that no scene ever had, so Chataigne sessions keep it off: do not wire it to anything
   without checking them (Graphy is shown by the host project's `ToolsManager.activateGraphy`).
+- `ManualMovement` (`CameraMovementType.Manual`, appended, branch GoldenOxipital): a camera placed by hand, `position` and
+  `rotation` (world, Euler degrees) eased by `smoothTime`; taking over from another type it starts at that camera's pose.
+  It needs no scene edit: when `CameraController.manualCamera` is empty, `OnEnable` creates "Manual Camera target" (next
+  to the other targets) and "CM Manual Camera" (under the controller, CinemachineCamera + Perlin noise with the orbital
+  camera's profile and lens), in Play mode only. Golden Oxipital's Cameras inspector shows the projection, the
+  controller, then only the active type's rig.
 - `CameraMovement` (abstract) is the interface each movement mode implements: `Init`, `UpdateMovement`,
   `SetActive`, `Reset`, `UpdateFOV`/`UpdateOrthoSize`, `UpdateZOffset`, `UpdateNoiseParameter` (Cinemachine Perlin
   noise), `SetCameraTransform`.

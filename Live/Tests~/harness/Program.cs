@@ -50,7 +50,29 @@ public class OrbManager : MonoBehaviour {
     }
 }
 namespace Fake { public class OSCQuery : MonoBehaviour { public GameObject rootObject; } }
-public class CameraController : MonoBehaviour { public enum CameraMovementType { Orbital, Spaceship, Sensor } public CameraMovementType cameraMovementType; [Range(1,179)] public float fov = 60; }
+public class CameraController : MonoBehaviour {
+    public enum CameraMovementType { Orbital, Spaceship, Sensor, Spline, Manual }
+    public bool renderMainWindow = true;
+    [Header("General Parameters")] public bool orthographic; [Range(1,179)] public float fov = 60; public float followZOffset = 10;
+    [Header("Camera type")] public CameraMovementType cameraType; public float cameraTransitionDuration = 1;
+    [Header("Xwing")] public bool showXwing;
+}
+public class CameraMovement : MonoBehaviour { public CameraController.CameraMovementType type; }
+public class OrbitalMovement : CameraMovement { public float rotateYSpeed; public float rotateXSpeed; public Vector3 positionTarget; }
+public class SpaceshipMovement : CameraMovement { public float speed = 1; public float rotationSpeed = 1; }
+public class SensorMovement : CameraMovement { public Vector3 sensorOrientation; public float yawAmount = 1; }
+public class ManualMovement : CameraMovement { [Header("Manual")] public Vector3 position = new Vector3(0, 0, -10); public Vector3 rotation; public float smoothTime = 0.5f; }
+public class CameraProjection : MonoBehaviour {
+    public enum ProjectionMode { Standard, Dome180, Dome210, Equirectangular, Cylinder, Room, DomeWarp }
+    public ProjectionMode mode;
+    [Header("Output")] public int outputWidth = 2048;
+    [Header("Dome")] public float domeTilt;
+    [Header("Dome Warp")] public float warpHeight = 0.4f;
+    [Header("Cylinder")] public float cylinderAngle = 360;
+    [Header("Room")] public float roomWidth = 5;
+    [Header("Test Card (Standard, Room)")] public float gridMetres = 0.25f;
+    [Header("Common")] public float rotation;
+}
 
 static class Program {
     static void Main() {
@@ -58,6 +80,10 @@ static class Program {
         var mgr = orbs.AddComponent<OrbManager>(); mgr.Tick();
         var forces = new GameObject("Force Groups"); forces.transform.SetParent(ballet.transform); var fmgr = forces.AddComponent<StandardForceManager>();
         var cams = new GameObject("Cameras"); var cc = new GameObject("Camera Controller"); cc.transform.SetParent(cams.transform); cc.AddComponent<CameraController>();
+        var mainCam = new GameObject("Main Camera"); mainCam.transform.SetParent(cams.transform); mainCam.AddComponent<CameraProjection>();
+        foreach (var (n, t) in new[] { ("Orbital Camera target", typeof(OrbitalMovement)), ("Spaceship Camera target", typeof(SpaceshipMovement)), ("Sensor Camera target", typeof(SensorMovement)), ("Manual Camera target", typeof(ManualMovement)) }) {
+            var o = new GameObject(n); o.transform.SetParent(cams.transform); ((CameraMovement)o.AddComponent(t)).type = t == typeof(OrbitalMovement) ? CameraController.CameraMovementType.Orbital : t == typeof(SpaceshipMovement) ? CameraController.CameraMovementType.Spaceship : t == typeof(SensorMovement) ? CameraController.CameraMovementType.Sensor : CameraController.CameraMovementType.Manual;
+        }
         var live = new GameObject("Oxipital Live"); var server = live.AddComponent<LiveServer>();
         var rootScene = new GameObject("Root Scene"); ballet.transform.SetParent(rootScene.transform); cams.transform.SetParent(rootScene.transform);
         var oscq = new GameObject("OSCQuery"); var fakeOscq = oscq.AddComponent<Fake.OSCQuery>();

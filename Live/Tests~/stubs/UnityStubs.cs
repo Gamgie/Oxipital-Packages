@@ -29,6 +29,7 @@ namespace UnityEngine
         internal List<Component> comps = new List<Component>(); public Transform transform;
         public GameObject(string n) { name = n; transform = new Transform { gameObject = this }; comps.Add(transform); }
         public T AddComponent<T>() where T : Component, new() { var c = new T { gameObject = this }; comps.Add(c); return c; }
+        public Component AddComponent(Type t) { var c = (Component)Activator.CreateInstance(t); c.gameObject = this; comps.Add(c); return c; }
         public void GetComponents(List<Component> l) { l.Clear(); foreach (var c in comps) if (!c.destroyed) l.Add(c); }
         public void GetComponentsInChildren<T>(bool inactive, List<T> l) { l.Clear(); Walk(this, l); }
         static void Walk<T>(GameObject g, List<T> l) { foreach (var c in g.comps) if (c is T t && !c.destroyed) l.Add(t); foreach (var ch in g.transform.children) Walk(ch.gameObject, l); }

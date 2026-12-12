@@ -9,7 +9,7 @@ namespace Oxipital
     public class CameraController : MonoBehaviour
     {
         // New types go at the end: Unity and the Chataigne module store the index
-        public enum CameraMovementType { Orbital, Spaceship, Sensor, Spline }
+        public enum CameraMovementType { Orbital, Spaceship, Sensor, Spline, Manual }
 
         // Exposed to Chataigne but unused (Graphy is shown by the project's ToolsManager.activateGraphy)
         public bool renderMainWindow = true;
@@ -35,6 +35,8 @@ namespace Oxipital
         public SensorMovement sensorCamera;
         // Optional : rides a spline handed by the scene (SplineMovement.SetSpline)
         public SplineMovement splineCamera;
+        [Tooltip("Camera placed by hand (position, rotation). Created at Play when empty.")]
+        public ManualMovement manualCamera;
         [Range(0, 5)]
         public float cameraNoiseGain;
         [Range(0, 5)]
@@ -66,6 +68,9 @@ namespace Oxipital
             _cameraList.Add(sensorCamera);
             if (splineCamera != null)
                 _cameraList.Add(splineCamera);
+            if (manualCamera == null)
+                manualCamera = ManualMovement.Create(this, orbitalCamera);
+            _cameraList.Add(manualCamera);
 
             foreach (CameraMovement c in _cameraList)
             {
@@ -175,6 +180,9 @@ namespace Oxipital
                     break;
                 case CameraMovementType.Spline:
                     _activeCamera = splineCamera;
+                    break;
+                case CameraMovementType.Manual:
+                    _activeCamera = manualCamera;
                     break;
             }
 
