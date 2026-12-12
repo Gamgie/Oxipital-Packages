@@ -461,8 +461,10 @@ protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQu
   release a value from the transition. `LiveServer.LoadPreset()` / `SavePreset()` with `presetName` / `presetTime`
   serve Chataigne and Timeline signals.
   Folders: a preset name with `/` is a file in a sub-folder (`Act 1/Intro` = `presets/Act 1/Intro.json`; each segment
-  sanitised, `..` dropped). Thumbnails: `<name>.jpg` next to the file, `thumbnailWidth` (192) px wide, a screenshot of
-  the Game view (`LiveSnapshot`: `ScreenCapture` at the end of the frame, halved step by step, JPEG); taken for a new
+  sanitised, `..` dropped). Thumbnails: `<name>.jpg` next to the file, `thumbnailWidth` (192) px wide, the camera's image
+  at the end of the frame (`LiveSnapshot`: `CameraSpoutManager.OutputTexture` found by class name, else the main
+  camera's target texture, else `ScreenCapture`, which was black in the Engine scenes where the camera renders into the
+  Spout texture; halved step by step, JPEG); taken for a new
   preset and by `PRESET_SNAPSHOT`. `LiveSnapshot.cs` is left out of the stub build (`Tests~/stubs/LiveSnapshotStub.cs`).
 - Checked outside Unity with stub UnityEngine types (dotnet, netstandard2.1) and a Node WebSocket client, then in
   the Engine (2026-12-12, scene Oxipital HDRP): compiles clean, protocol OK, LateUpdate 0.1 ms mean with a listener,

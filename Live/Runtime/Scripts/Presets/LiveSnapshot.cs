@@ -1,12 +1,15 @@
 using System;
 using System.Collections;
+using System.Reflection;
 using UnityEngine;
 
 namespace Oxipital.Live
 {
     /// <summary>
-    /// Preset thumbnails: a very low resolution JPEG of what the screen shows (the Game view in the Editor, the output
-    /// preview when Spout is on), taken at the end of the frame. One-off, so its allocations do not matter.
+    /// Preset thumbnails: a very low resolution JPEG of the camera's image, taken at the end of the frame: the output
+    /// of Oxipital Camera's CameraSpoutManager (projection output included) when there is one, else the main camera's
+    /// target texture, else the screen (in the Engine scenes the camera renders into the Spout texture: the screen
+    /// capture came out black). One-off, so its allocations do not matter.
     /// (Left out of the stub build of Tests~, which has its own.)
     /// </summary>
     static class LiveSnapshot
@@ -22,18 +25,34 @@ namespace Oxipital.Live
             done(jpg);
         }
 
+        /// <summary>The camera's image: found by class name, Live depends on no other package.</summary>
+        static Texture CameraImage()
+        {
+            foreach (MonoBehaviour b in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            {
+                if (b == null || !b.isActiveAndEnabled || b.GetType().Name != "CameraSpoutManager") continue;
+                PropertyInfo output = b.GetType().GetProperty("OutputTexture");
+                if (output?.GetValue(b) is Texture t && t != null) return t;
+            }
+            Camera main = Camera.main;
+            if (main != null && main.targetTexture != null) return main.targetTexture;
+            return null;
+        }
+
         static byte[] Capture(int width)
         {
-            Texture2D screen = ScreenCapture.CaptureScreenshotAsTexture();
+            Texture image = CameraImage();
+            Texture2D screen = image == null ? ScreenCapture.CaptureScreenshotAsTexture() : null;
+            Texture full = image != null ? image : screen;
             RenderTexture previous = RenderTexture.active;
             try
             {
-                width = Mathf.Clamp(width, 16, screen.width);
-                int height = Mathf.Max(1, Mathf.RoundToInt(width * (float)screen.height / screen.width));
+                width = Mathf.Clamp(width, 16, full.width);
+                int height = Mathf.Max(1, Mathf.RoundToInt(width * (float)full.height / full.width));
                 // Halve step by step: one bilinear blit from full size would skip most pixels (sparkling particles)
-                Texture source = screen;
+                Texture source = full;
                 RenderTexture step = null;
-                int w = screen.width, h = screen.height;
+                int w = full.width, h = full.height;
                 while (w / 2 >= width)
                 {
                     w /= 2; h = Mathf.Max(1, h / 2);
@@ -57,7 +76,7 @@ namespace Oxipital.Live
             finally
             {
                 RenderTexture.active = previous;
-                UnityEngine.Object.Destroy(screen);
+                if (screen != null) UnityEngine.Object.Destroy(screen);
             }
         }
     }

@@ -80,7 +80,7 @@ Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DAT
 | `PRESET_LIST` | | answered by `PRESET_LIST` |
 | `PRESET_SAVE` | `{"name": "...", "scope": "/", "snapshot": bool}` | saves; answered by `PRESET_SAVED`, every client gets `PRESET_LIST`. A name with `/` goes in a sub-folder (`"Act 1/Intro"`). `snapshot` (default: only when the preset has no thumbnail yet) takes its thumbnail |
 | `PRESET_LOAD` | `{"name", "time": 2, "scope", "switchAt": 0.5, "ease": "smooth" \| "linear"}` | starts a transition; answered by `PRESET_LOADING` |
-| `PRESET_SNAPSHOT` | `{"name"}` | thumbnail of the preset: a JPEG of the Game view at the end of the frame, `thumbnailWidth` (192) pixels wide, saved as `<name>.jpg` next to the preset; every client then gets `PRESET_LIST` |
+| `PRESET_SNAPSHOT` | `{"name"}` | thumbnail of the preset: a JPEG of the camera's image (Oxipital Camera's output, else the main camera's target, else the screen) at the end of the frame, `thumbnailWidth` (192) pixels wide, saved as `<name>.jpg` next to the preset; every client then gets `PRESET_LIST` |
 | `PRESET_THUMBNAIL` | `{"name"}` | answered by `PRESET_THUMBNAIL` `{"name", "stamp", "jpeg": base64}` |
 | `PRESET_FOLDER` | `{"name": "Act 1"}` | creates a folder; every client gets `PRESET_LIST` |
 | `PRESET_MOVE` | `{"name", "to"}` | moves or renames a preset and its thumbnail (`"to": "Act 1/Intro"`); every client gets `PRESET_LIST` |
