@@ -279,7 +279,9 @@ namespace Oxipital.Live
             signature = tree.ComputeSignature();
             setBy = new int[tree.Parameters.Count];
             player.Resolve(tree);
+            bool listsChanged = UpdateBalletNames();
             if (!notify || server == null) return;
+            if (listsChanged) { server.GetClients(clients); foreach (LiveSocketServer.Client c in clients) SendLists(c); }
 
             server.GetClients(clients);
             if (clients.Count == 0) return;
@@ -290,6 +292,53 @@ namespace Oxipital.Live
             foreach (string path in after)
                 if (!before.Contains(path) && before.Contains(ParentOf(path))) Broadcast("PATH_ADDED", path);
             if (anyStream) foreach (LiveSocketServer.Client c in clients) if (c.state is ClientState s && s.streamInterval > 0) SendStreamLayout(c);
+        }
+
+        // ---------------------------------------------------------------- lists (OXI_OPTIONS)
+
+        // "balletNames": None + the dancer groups (Oxipital Core's DancerGroups.All, read by reflection), the choices
+        // of a [BalletName] field such as targetMasterBallet. Read on structure changes only.
+        readonly List<string> balletNames = new List<string> { "None" };
+        static System.Reflection.FieldInfo dancerGroupsAll;
+        static bool dancerGroupsSearched;
+
+        bool UpdateBalletNames()
+        {
+            if (!dancerGroupsSearched)
+            {
+                dancerGroupsSearched = true;
+                foreach (System.Reflection.Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    Type t = assembly.GetType("Oxipital.DancerGroups", false);
+                    if (t != null) { dancerGroupsAll = t.GetField("All"); break; }
+                }
+            }
+            var names = new List<string> { "None" };
+            if (dancerGroupsAll?.GetValue(null) is System.Collections.IList all)
+                foreach (object g in all)
+                {
+                    if (g is UnityEngine.Object o && o == null) continue;
+                    if (g?.GetType().GetProperty("GroupName")?.GetValue(g) is string n && !string.IsNullOrEmpty(n) && !names.Contains(n)) names.Add(n);
+                }
+            bool same = names.Count == balletNames.Count;
+            for (int i = 0; same && i < names.Count; i++) same = names[i] == balletNames[i];
+            if (same) return false;
+            balletNames.Clear();
+            balletNames.AddRange(names);
+            return true;
+        }
+
+        void SendLists(LiveSocketServer.Client client)
+        {
+            Send(client, "LISTS", w =>
+            {
+                w.BeginObject();
+                w.Key("balletNames");
+                w.BeginArray();
+                foreach (string n in balletNames) w.Value(n);
+                w.EndArray();
+                w.EndObject();
+            });
         }
 
         static string ParentOf(string path)
@@ -422,6 +471,7 @@ namespace Oxipital.Live
                         string path = data as string ?? "/";
                         if (!state.listens.Contains(path)) state.listens.Add(path);
                         UpdateClientFlags();
+                        SendLists(client);
                         break;
                     }
                 case "IGNORE":

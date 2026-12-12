@@ -440,6 +440,7 @@ namespace Oxipital.Live
                 }
                 w.EndArray();
             }
+            if (a.optionsList != null) { w.Key("OXI_OPTIONS"); w.Value(a.optionsList); }
             if (a.enumNames != null)
             {
                 w.Key("RANGE");

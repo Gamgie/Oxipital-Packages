@@ -25,6 +25,9 @@ namespace Oxipital.Live
         public Type valueType;
         public string[] enumNames;
         public int[] enumValues;
+        /// <summary>Name of a list of allowed strings the server sends apart (LISTS), e.g. "balletNames" for a field
+        /// marked [BalletName] (Oxipital Core): the console shows a dropdown.</summary>
+        public string optionsList;
         public bool isTransform;      // member of the Transform pseudo-component
 
         public Action<object, float[], int> read;
@@ -119,6 +122,9 @@ namespace Oxipital.Live
             if (range != null) { a.hasRange = true; a.min = range.min; a.max = range.max; }
             TooltipAttribute tooltip = member.GetCustomAttribute<TooltipAttribute>();
             if (tooltip != null) a.description = tooltip.tooltip;
+            if (type == typeof(string))
+                foreach (object attribute in member.GetCustomAttributes(true))
+                    if (attribute.GetType().Name == "BalletNameAttribute") a.optionsList = "balletNames";
             if (type.IsEnum)
             {
                 a.enumNames = Enum.GetNames(type);

@@ -2,7 +2,13 @@ using System; using System.Collections.Generic; using System.Reflection; using S
 using UnityEngine; using UnityEngine.SceneManagement; using Oxipital.Live;
 
 public class Dancer : MonoBehaviour { public float weight = 1, intensity = 0.5f, size = 1; }
+namespace Oxipital {
+    public class BalletNameAttribute : System.Attribute { }
+    public static class DancerGroups { public static readonly List<FakeOrbGroup> All = new List<FakeOrbGroup>(); }
+}
 public class FakeOrbGroup : MonoBehaviour {
+    [Oxipital.BalletName] public string targetMasterBallet = "None";
+    public string GroupName => gameObject.name;
     public enum RenderType { UnlitOpaque, UnlitAdditive, LitCube }
     [Range(0, 120)] public float life = 20;
     [Tooltip("tip")] public RenderType renderType = RenderType.UnlitAdditive;
@@ -21,11 +27,11 @@ public class OrbManager : MonoBehaviour {
     public List<GameObject> items = new List<GameObject>();
     public void Tick() {
         while (Mathf.RoundToInt((float)Math.Ceiling(count)) > items.Count) {
-            var g = new GameObject("Orb Group " + (items.Count + 1)); g.transform.SetParent(transform); g.AddComponent<FakeOrbGroup>();
+            var g = new GameObject("Orb Group " + (items.Count + 1)); g.transform.SetParent(transform); Oxipital.DancerGroups.All.Add(g.AddComponent<FakeOrbGroup>());
             for (int i = 0; i < 3; i++) { var d = new GameObject("Dancer"); d.transform.SetParent(g.transform); d.AddComponent<Dancer>(); }
             items.Add(g);
         }
-        while ((int)Math.Ceiling(count) < items.Count) { UnityEngine.Object.Destroy(items[items.Count - 1]); items.RemoveAt(items.Count - 1); }
+        while ((int)Math.Ceiling(count) < items.Count) { Oxipital.DancerGroups.All.RemoveAt(Oxipital.DancerGroups.All.Count - 1); UnityEngine.Object.Destroy(items[items.Count - 1]); items.RemoveAt(items.Count - 1); }
     }
 }
 namespace Fake { public class OSCQuery : MonoBehaviour { public GameObject rootObject; } }

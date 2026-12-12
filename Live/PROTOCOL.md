@@ -46,6 +46,7 @@ A node: `FULL_PATH`, and `CONTENTS` for a container or, for a parameter:
 | `RANGE` | `[{"MIN": 0, "MAX": 1}]` from `[Range]` (one per component); enums `[{"VALS": [0, 1, ...]}]` |
 | `OXI_ENUM` | `[["UnlitOpaque", 0], ["UnlitAdditive", 1], ...]` |
 | `DESCRIPTION` | the `[Tooltip]` |
+| `OXI_OPTIONS` | name of the list of allowed strings of a string field, sent apart in `LISTS`: `balletNames` for a `[BalletName]` field (`targetMasterBallet`) |
 
 ## Values
 
@@ -88,6 +89,7 @@ Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DAT
 | `VALUES` | `{"/address": value, ...}`: every listened value that changed since the last frame, whoever changed it (console, Chataigne, Timeline, scripts). Not echoed to the client that set it. Gradients and curves are checked once per second. |
 | `PATH_ADDED` / `PATH_REMOVED` | address: the highest node of a branch that appeared / disappeared (OSCQuery). `GET` it for its content. Sent to every client. |
 | `TREE`, `HOST_INFO`, `PRESET_LIST` (`[{"name", "scope", "saved"}]`), `PRESET_SAVED` (`{"name", "values"}`), `PRESET_LOADING` (`{"name", "values"}`), `STREAM_LAYOUT` | answers |
+| `LISTS` | `{"balletNames": ["None", "Orb Group 1", ...]}`: the lists named by `OXI_OPTIONS` (None + every dancer group of Oxipital Core's `DancerGroups.All`). Sent on `LISTEN` and to every client when it changes (on structure changes). |
 | `ERROR` | message |
 
 ## Presets
