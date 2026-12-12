@@ -1538,6 +1538,7 @@ MonoBehaviour:
   mode: 0
   outputWidth: 2048
   outputHeight: 2048
+  autoAspect: 1
   faceResolution: 1024
   domeTilt: 0
   cylinderAngle: 360

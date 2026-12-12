@@ -60,12 +60,14 @@ Shader "Hidden/Oxipital/CameraProjection"
             float4 SampleFace(int face, float2 uv)
             {
                 uv = (uv - 0.5) * _FaceUVScale + 0.5;
-                [branch] if (face == 0) return SAMPLE_TEXTURE2D_LOD(_Face0, sampler_LinearClamp, uv, 0);
-                [branch] if (face == 1) return SAMPLE_TEXTURE2D_LOD(_Face1, sampler_LinearClamp, uv, 0);
-                [branch] if (face == 2) return SAMPLE_TEXTURE2D_LOD(_Face2, sampler_LinearClamp, uv, 0);
-                [branch] if (face == 3) return SAMPLE_TEXTURE2D_LOD(_Face3, sampler_LinearClamp, uv, 0);
-                [branch] if (face == 4) return SAMPLE_TEXTURE2D_LOD(_Face4, sampler_LinearClamp, uv, 0);
-                return SAMPLE_TEXTURE2D_LOD(_Face5, sampler_LinearClamp, uv, 0);
+                float4 color;
+                [branch] if (face == 0) color = SAMPLE_TEXTURE2D_LOD(_Face0, sampler_LinearClamp, uv, 0);
+                else if (face == 1) color = SAMPLE_TEXTURE2D_LOD(_Face1, sampler_LinearClamp, uv, 0);
+                else if (face == 2) color = SAMPLE_TEXTURE2D_LOD(_Face2, sampler_LinearClamp, uv, 0);
+                else if (face == 3) color = SAMPLE_TEXTURE2D_LOD(_Face3, sampler_LinearClamp, uv, 0);
+                else if (face == 4) color = SAMPLE_TEXTURE2D_LOD(_Face4, sampler_LinearClamp, uv, 0);
+                else color = SAMPLE_TEXTURE2D_LOD(_Face5, sampler_LinearClamp, uv, 0);
+                return color;
             }
 
             // Direction (rig frame) -> face index and uv (0..1) on that face, for a 90 degree face

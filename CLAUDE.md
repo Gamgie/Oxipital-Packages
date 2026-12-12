@@ -333,7 +333,9 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   there) gives the main camera MapGyver-like projection modes: `Standard` (nothing changes), `Dome180` / `Dome210`
   (angular fisheye, `domeTilt` 0 = zenith up with the front at the bottom of the image, 90 = looking forward),
   `Equirectangular`, `Cylinder` (`cylinderAngle`, `cylinderVerticalFov`), `Room` (3 x 2 atlas: left, front, right /
-  back, down, up). A new mode goes at the END of the enum. Outside Standard it switches the source camera off and
+  back, down, up). `autoAspect` (on) derives the output height from `outputWidth` at the mode's ratio (dome 1:1,
+  equirectangular 2:1, room 3:2, cylinder angle / (2 tan(vfov/2))). While a mode is on, one face camera (front when
+  rendered) takes the MainCamera tag (VFX Graph warns without an active MainCamera). A new mode goes at the END of the enum. Outside Standard it switches the source camera off and
   renders up to six 90 degree face cameras (children of it, created in Play mode, `DontSave`, settings copied from it
   and its `HDAdditionalCameraData`) into HDR (`ARGBHalf`) textures, then `Shaders/CameraProjection.shader` composes
   them into `OutputTexture` in `RenderPipelineManager.endContextRendering`. Only the faces the mode sees render

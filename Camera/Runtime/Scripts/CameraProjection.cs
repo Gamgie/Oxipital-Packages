@@ -19,6 +19,10 @@ namespace Oxipital
     /// effects run per face, so automatic exposure, vignette, lens distortion, depth of field or a wide bloom can show
     /// at the face borders: use a fixed exposure and keep those off in projection scenes. <see cref="seamOverlap"/>
     /// renders the faces slightly wider so filtering does not show a line.
+    ///
+    /// The source camera being off, one face camera (the front one when it renders) takes the MainCamera tag while a
+    /// mode is on, when the source has it: VFX Graph needs an active camera tagged MainCamera, and it sits at the
+    /// same place.
     /// </summary>
     [DefaultExecutionOrder(10000)]
     public class CameraProjection : MonoBehaviour
@@ -29,9 +33,12 @@ namespace Oxipital
         public ProjectionMode mode = ProjectionMode.Standard;
 
         [Header("Output")]
-        // Dome: the circle fills the smaller side. Equirectangular: 2:1. Room: 3:2 (six square faces)
         public int outputWidth = 2048;
+        // Used only with autoAspect off. Dome: the circle fills the smaller side
         public int outputHeight = 2048;
+        // On: the height follows the width at the mode's own ratio (dome 1:1, equirectangular 2:1, room 3:2,
+        // cylinder from its angle and vertical field of view), so the image is never stretched
+        public bool autoAspect = true;
         // Size of each face render. 1024 matches a 2048 dome 180 at its centre
         public int faceResolution = 1024;
 
@@ -103,6 +110,8 @@ namespace Oxipital
         bool m_active;
         bool m_sourceWasEnabled;
         int m_firstFace = -1;
+        int m_mainFace = -1;
+        bool m_sourceIsMain;
 
         // Parameters the face selection was computed for
         ProjectionMode m_neededMode = (ProjectionMode)(-1);
@@ -147,6 +156,7 @@ namespace Oxipital
             if (!m_active)
             {
                 m_sourceWasEnabled = sourceCamera.enabled;
+                m_sourceIsMain = sourceCamera.CompareTag("MainCamera");
                 m_active = true;
                 m_neededMode = (ProjectionMode)(-1);
             }
@@ -156,6 +166,7 @@ namespace Oxipital
             if (!EnsureTextures())
                 return;
             UpdateNeededFaces();
+            UpdateMainFace(m_faceNeeded[0] ? 0 : m_firstFace);
 
             float faceFov = 90f + seamOverlap;
             for (int i = 0; i < FaceCount; i++)
@@ -172,7 +183,7 @@ namespace Oxipital
                 c.cullingMask = sourceCamera.cullingMask;
             }
 
-            float aspect = (float)outputWidth / outputHeight;
+            float aspect = (float)outputWidth / OutputHeight;
             m_material.SetInt(s_modeId, (int)mode);
             m_material.SetFloat(s_apertureId, (mode == ProjectionMode.Dome210 ? 210f : 180f) * Mathf.Deg2Rad);
             m_material.SetFloat(s_tiltId, domeTilt * Mathf.Deg2Rad);
@@ -206,6 +217,7 @@ namespace Oxipital
                 return;
             m_active = false;
             m_firstFace = -1;
+            UpdateMainFace(-1);
 
             for (int i = 0; i < FaceCount; i++)
             {
@@ -220,6 +232,41 @@ namespace Oxipital
 
             if (sourceCamera != null)
                 sourceCamera.enabled = m_sourceWasEnabled;
+        }
+
+        // Height of the output: outputHeight, or the width at the mode's ratio with autoAspect
+        int OutputHeight
+        {
+            get
+            {
+                if (!autoAspect)
+                    return outputHeight;
+                float ratio;
+                switch (mode)
+                {
+                    case ProjectionMode.Equirectangular: ratio = 2f; break;
+                    case ProjectionMode.Room: ratio = 1.5f; break;
+                    case ProjectionMode.Cylinder:
+                        ratio = cylinderAngle * Mathf.Deg2Rad / (2f * Mathf.Tan(cylinderVerticalFov * 0.5f * Mathf.Deg2Rad));
+                        break;
+                    default: ratio = 1f; break;
+                }
+                return Mathf.Max(1, Mathf.RoundToInt(outputWidth / ratio));
+            }
+        }
+
+        // Gives the MainCamera tag to one face camera (-1: none), so VFX Graph still finds an active main camera
+        void UpdateMainFace(int face)
+        {
+            if (!m_sourceIsMain)
+                face = -1;
+            if (face == m_mainFace)
+                return;
+            if (m_mainFace >= 0 && m_faceCameras[m_mainFace] != null)
+                m_faceCameras[m_mainFace].gameObject.tag = "Untagged";
+            m_mainFace = face;
+            if (face >= 0 && m_faceCameras[face] != null)
+                m_faceCameras[face].gameObject.tag = "MainCamera";
         }
 
         bool EnsureMaterial()
@@ -274,13 +321,14 @@ namespace Oxipital
 
         bool EnsureTextures()
         {
-            if (outputWidth <= 0 || outputHeight <= 0 || faceResolution <= 0)
+            int height = OutputHeight;
+            if (outputWidth <= 0 || height <= 0 || faceResolution <= 0)
                 return false;
 
-            if (m_output == null || m_output.width != outputWidth || m_output.height != outputHeight || m_output.format != outputFormat)
+            if (m_output == null || m_output.width != outputWidth || m_output.height != height || m_output.format != outputFormat)
             {
                 Release(ref m_output);
-                m_output = new RenderTexture(outputWidth, outputHeight, 0, outputFormat)
+                m_output = new RenderTexture(outputWidth, height, 0, outputFormat)
                 {
                     name = "Oxipital Projection Output",
                     hideFlags = HideFlags.DontSave,
@@ -318,7 +366,7 @@ namespace Oxipital
         // Finds the faces the current mode sees, by sampling the output image. Only when a parameter changed.
         void UpdateNeededFaces()
         {
-            float aspect = (float)outputWidth / outputHeight;
+            float aspect = (float)outputWidth / OutputHeight;
             if (m_neededMode == mode && m_neededTilt == domeTilt && m_neededRotation == rotation
                 && m_neededCylinderAngle == cylinderAngle && m_neededCylinderFov == cylinderVerticalFov
                 && m_neededAspect == aspect && m_neededOverlap == seamOverlap)
