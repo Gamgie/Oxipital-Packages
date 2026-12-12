@@ -36,13 +36,73 @@ namespace Oxipital.Live
 
         public string FolderPath => Path.IsPathRooted(settings.folder) ? settings.folder : Path.Combine(Application.streamingAssetsPath, settings.folder);
 
-        public static string FileNameOf(string name)
+        /// <summary>
+        /// File of a preset, relative to the folder: "Act 1/Intro" is Intro.json in the sub-folder "Act 1" (folders
+        /// organise presets). Each segment loses the characters a file name cannot hold; empty and ".." segments go.
+        /// </summary>
+        public static string FileNameOf(string name) => RelativePathOf(name) + ".json";
+
+        public static string RelativePathOf(string name)
         {
-            foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-            return name.Trim() + ".json";
+            var parts = new List<string>();
+            foreach (string raw in name.Replace('\\', '/').Split('/'))
+            {
+                string part = raw;
+                foreach (char c in Path.GetInvalidFileNameChars()) part = part.Replace(c, '_');
+                part = part.Trim();
+                if (part.Length == 0 || part == "." || part == "..") continue;
+                parts.Add(part);
+            }
+            return string.Join(Path.DirectorySeparatorChar.ToString(), parts);
         }
 
         public string PathOf(string name) => Path.Combine(FolderPath, FileNameOf(name));
+
+        /// <summary>The preset's thumbnail (a small JPEG next to its file).</summary>
+        public string ThumbnailOf(string name) => Path.Combine(FolderPath, RelativePathOf(name) + ".jpg");
+
+        /// <summary>Stamp of the thumbnail (changes when it is replaced), or null when the preset has none.</summary>
+        public string ThumbnailStamp(string name)
+        {
+            string path = ThumbnailOf(name);
+            return File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks.ToString() : null;
+        }
+
+        string NameOf(string file)
+        {
+            string relative = file.Substring(FolderPath.Length).TrimStart(Path.DirectorySeparatorChar, '/');
+            if (relative.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) relative = relative.Substring(0, relative.Length - 5);
+            return relative.Replace(Path.DirectorySeparatorChar, '/');
+        }
+
+        /// <summary>Sub-folders, as "Act 1" or "Act 1/Part A".</summary>
+        public List<string> Folders()
+        {
+            var result = new List<string>();
+            if (!Directory.Exists(FolderPath)) return result;
+            foreach (string dir in Directory.GetDirectories(FolderPath, "*", SearchOption.AllDirectories)) result.Add(NameOf(dir));
+            result.Sort(StringComparer.OrdinalIgnoreCase);
+            return result;
+        }
+
+        public void CreateFolder(string name)
+        {
+            string relative = RelativePathOf(name);
+            if (relative.Length == 0) throw new ArgumentException("PRESET_FOLDER needs a name");
+            Directory.CreateDirectory(Path.Combine(FolderPath, relative));
+        }
+
+        /// <summary>Moves or renames a preset (and its thumbnail); "to" may be in another folder.</summary>
+        public void Move(string name, string to)
+        {
+            string from = PathOf(name), dest = PathOf(to);
+            if (!File.Exists(from)) throw new ArgumentException("no preset " + name);
+            if (RelativePathOf(to).Length == 0) throw new ArgumentException("PRESET_MOVE needs a destination");
+            if (File.Exists(dest)) throw new ArgumentException("a preset " + to + " already exists");
+            Directory.CreateDirectory(Path.GetDirectoryName(dest));
+            File.Move(from, dest);
+            if (File.Exists(ThumbnailOf(name))) File.Move(ThumbnailOf(name), ThumbnailOf(to));
+        }
 
         public bool Captures(LiveParameter p, string scope)
         {
@@ -87,7 +147,7 @@ namespace Oxipital.Live
             w.Raw('\n');
             w.EndObject();
             w.Raw('\n');
-            Directory.CreateDirectory(FolderPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(PathOf(name)));
             File.WriteAllText(PathOf(name), w.ToString());
             return count;
         }
@@ -124,12 +184,12 @@ namespace Oxipital.Live
         {
             var result = new List<PresetFile>();
             if (!Directory.Exists(FolderPath)) return result;
-            foreach (string file in Directory.GetFiles(FolderPath, "*.json"))
+            foreach (string file in Directory.GetFiles(FolderPath, "*.json", SearchOption.AllDirectories))
             {
                 try
                 {
                     PresetFile p = Parse(File.ReadAllText(file), Path.GetFileNameWithoutExtension(file));
-                    p.name = Path.GetFileNameWithoutExtension(file); // the file name is what Load takes
+                    p.name = NameOf(file); // the file's path is what Load takes ("Act 1/Intro")
                     p.values = null;
                     result.Add(p);
                 }
@@ -139,11 +199,21 @@ namespace Oxipital.Live
             return result;
         }
 
+        /// <summary>Deletes a preset and its thumbnail, or an empty folder (name ending with "/").</summary>
         public bool Delete(string name)
         {
+            if (name.EndsWith("/"))
+            {
+                string dir = Path.Combine(FolderPath, RelativePathOf(name));
+                if (RelativePathOf(name).Length == 0 || !Directory.Exists(dir)) return false;
+                if (Directory.GetFileSystemEntries(dir).Length > 0) throw new ArgumentException("the folder " + name + " is not empty");
+                Directory.Delete(dir);
+                return true;
+            }
             string path = PathOf(name);
             if (!File.Exists(path)) return false;
             File.Delete(path);
+            if (File.Exists(ThumbnailOf(name))) File.Delete(ThumbnailOf(name));
             return true;
         }
 
@@ -223,8 +293,9 @@ namespace Oxipital.Live
             elapsed = 0;
             PresetName = preset.name;
             Active = entries.Count > 0;
+            int count = entries.Count; // a transition of 0 s is done (and cleared) by this first step
             Step(tree, 0);
-            return entries.Count;
+            return count;
         }
 
         // Fills start and target for a resolved parameter. False when the JSON value does not fit the parameter.

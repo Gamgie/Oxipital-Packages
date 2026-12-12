@@ -460,6 +460,10 @@ protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQu
   groups that do not exist yet are resolved when the manager creates them, and jump to their values. Manual SETs
   release a value from the transition. `LiveServer.LoadPreset()` / `SavePreset()` with `presetName` / `presetTime`
   serve Chataigne and Timeline signals.
+  Folders: a preset name with `/` is a file in a sub-folder (`Act 1/Intro` = `presets/Act 1/Intro.json`; each segment
+  sanitised, `..` dropped). Thumbnails: `<name>.jpg` next to the file, `thumbnailWidth` (192) px wide, a screenshot of
+  the Game view (`LiveSnapshot`: `ScreenCapture` at the end of the frame, halved step by step, JPEG); taken for a new
+  preset and by `PRESET_SNAPSHOT`. `LiveSnapshot.cs` is left out of the stub build (`Tests~/stubs/LiveSnapshotStub.cs`).
 - Checked outside Unity with stub UnityEngine types (dotnet, netstandard2.1) and a Node WebSocket client, then in
   the Engine (2026-12-12, scene Oxipital HDRP): compiles clean, protocol OK, LateUpdate 0.1 ms mean with a listener,
   ~34 B/frame of garbage on average, all from the once-a-second gradient check (8 OrbGroup gradients).

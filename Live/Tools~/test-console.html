@@ -245,6 +245,7 @@ function round(v) { return Math.round(v * 1000) / 1000; }
 function renderPresets(list) {
   const ul = $('presetList'); ul.innerHTML = '';
   for (const p of list) {
+    if (p.folder) continue;
     const li = document.createElement('li');
     const span = document.createElement('span'); span.innerHTML = `${p.name} <small>${p.scope}</small>`;
     li.append(span,

@@ -37,6 +37,8 @@ namespace Oxipital.Live
 
         [SerializeField, Tooltip("Folder of the preset files: relative to StreamingAssets, or absolute.")]
         string presetFolder = "presets";
+        [SerializeField, Tooltip("Width in pixels of the preset thumbnails (a screenshot of the Game view).")]
+        int thumbnailWidth = 192;
         [SerializeField, Tooltip("What a scene preset captures (addresses).")]
         string[] presetRoots = { "/Ballet", "/Cameras" };
         [SerializeField, Tooltip("Components never captured in presets (short class names).")]
@@ -555,10 +557,35 @@ namespace Oxipital.Live
                         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("PRESET_SAVE needs a name");
                         int count = presets.Save(tree, name, LiveJson.GetString(args, "scope", "/"));
                         Send(client, "PRESET_SAVED", w => { w.BeginObject(); w.Key("name"); w.Value(name); w.Key("values"); w.Value(count); w.EndObject(); });
-                        server.GetClients(clients);
-                        foreach (LiveSocketServer.Client c in clients) SendPresetList(c);
+                        // A new preset gets a thumbnail; an overwritten one keeps its own unless asked
+                        if (LiveJson.GetBool(args, "snapshot", presets.ThumbnailStamp(name) == null)) Snapshot(name);
+                        BroadcastPresetList();
                         break;
                     }
+                case "PRESET_SNAPSHOT":
+                    {
+                        string name = LiveJson.GetString(args, "name") ?? data as string;
+                        if (name == null || !File.Exists(presets.PathOf(name))) throw new ArgumentException("no preset " + name);
+                        Snapshot(name);
+                        break;
+                    }
+                case "PRESET_THUMBNAIL":
+                    {
+                        string name = LiveJson.GetString(args, "name") ?? data as string;
+                        string file = name == null ? null : presets.ThumbnailOf(name);
+                        if (file == null || !File.Exists(file)) throw new ArgumentException("no thumbnail for " + name);
+                        string jpeg = Convert.ToBase64String(File.ReadAllBytes(file)), stamp = presets.ThumbnailStamp(name);
+                        Send(client, "PRESET_THUMBNAIL", w => { w.BeginObject(); w.Key("name"); w.Value(name); w.Key("stamp"); w.Value(stamp); w.Key("jpeg"); w.Value(jpeg); w.EndObject(); });
+                        break;
+                    }
+                case "PRESET_FOLDER":
+                    presets.CreateFolder(LiveJson.GetString(args, "name") ?? data as string ?? "");
+                    BroadcastPresetList();
+                    break;
+                case "PRESET_MOVE":
+                    presets.Move(LiveJson.GetString(args, "name") ?? "", LiveJson.GetString(args, "to") ?? "");
+                    BroadcastPresetList();
+                    break;
                 case "PRESET_LOAD":
                     {
                         string name = LiveJson.GetString(args, "name");
@@ -572,8 +599,7 @@ namespace Oxipital.Live
                     {
                         string name = LiveJson.GetString(args, "name");
                         if (!presets.Delete(name)) throw new ArgumentException("no preset " + name);
-                        server.GetClients(clients);
-                        foreach (LiveSocketServer.Client c in clients) SendPresetList(c);
+                        BroadcastPresetList();
                         break;
                     }
                 case "STREAM":
@@ -637,18 +663,47 @@ namespace Oxipital.Live
         void SendPresetList(LiveSocketServer.Client client)
         {
             List<LivePresetStore.PresetFile> list = presets.List();
+            List<string> folders = presets.Folders();
             Send(client, "PRESET_LIST", w =>
             {
                 w.BeginArray();
+                foreach (string f in folders)
+                {
+                    w.BeginObject();
+                    w.Key("name"); w.Value(f);
+                    w.Key("folder"); w.Value(true);
+                    w.EndObject();
+                }
                 foreach (LivePresetStore.PresetFile p in list)
                 {
                     w.BeginObject();
                     w.Key("name"); w.Value(p.name);
                     w.Key("scope"); w.Value(p.scope);
                     w.Key("saved"); w.Value(p.saved);
+                    string stamp = presets.ThumbnailStamp(p.name);
+                    if (stamp != null) { w.Key("thumbnail"); w.Value(stamp); }
                     w.EndObject();
                 }
                 w.EndArray();
+            });
+        }
+
+        void BroadcastPresetList()
+        {
+            server.GetClients(clients);
+            foreach (LiveSocketServer.Client c in clients) SendPresetList(c);
+        }
+
+        /// <summary>Takes the preset's thumbnail at the end of this frame (what the Game view shows).</summary>
+        void Snapshot(string name)
+        {
+            LiveSnapshot.Request(this, thumbnailWidth, jpg =>
+            {
+                if (jpg == null || server == null) return;
+                string file = presets.ThumbnailOf(name);
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
+                File.WriteAllBytes(file, jpg);
+                BroadcastPresetList();
             });
         }
 
@@ -680,7 +735,10 @@ namespace Oxipital.Live
         public void SavePreset()
         {
             if (string.IsNullOrWhiteSpace(presetName)) { Debug.LogWarning("Oxipital Live: set presetName before saving"); return; }
+            bool isNew = presets.ThumbnailStamp(presetName) == null;
             int count = presets.Save(tree, presetName, "/");
+            if (isNew) Snapshot(presetName);
+            if (server != null) BroadcastPresetList();
             Debug.Log("Oxipital Live: preset " + presetName + " saved (" + count + " values) in " + presets.FolderPath);
         }
 

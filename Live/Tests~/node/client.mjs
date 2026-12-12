@@ -56,7 +56,7 @@ send('GET', base.slice(0,-1)); await sleep(100); t = take('TREE');
 ok(t.DATA.CONTENTS.life.VALUE[0] === 10 && t.DATA.CONTENTS.renderType.VALUE[0] === 2, 'preset reached: life 10, renderType 2');
 send('GET', '/Ballet/Orb_Groups/Orb_Group_2/FakeOrbGroup/life'); await sleep(100);
 ok(take('TREE')?.DATA.VALUE[0] === 20, 'group 2 recreated by the preset count');
-send('PRESET_LIST'); await sleep(100); ok(take('PRESET_LIST')?.DATA[0].name === 'test A', 'preset list');
+send('PRESET_LIST'); await sleep(100); ok(take('PRESET_LIST')?.DATA.some(p => !p.folder && p.name === 'test A'), 'preset list');
 // group preset onto another group
 send('PRESET_SAVE', { name: 'group', scope: '/Ballet/Orb_Groups/Orb_Group_1' }); await sleep(100);
 send('PRESET_LOAD', { name: 'group', time: 0, scope: '/Ballet/Orb_Groups/Orb_Group_2' }); await sleep(200);

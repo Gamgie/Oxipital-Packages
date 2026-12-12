@@ -78,9 +78,13 @@ Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DAT
 | `CALL` | address | calls a trigger |
 | `ADD` / `REMOVE` | a manager's address, e.g. `"/Ballet/Orb_Groups"` | count + 1 / − 1 (the manager adds or removes its last group). `ADD` also takes `{"path": manager, "set": {"Component/field": value}}`: the values are set on the new group (relative to it) before its `PATH_ADDED` is sent, e.g. `{"path": "/Ballet/Force_Groups", "set": {"StandardForceGroup/forceType": 1}}` adds a radial force. Pending for 5 s. |
 | `PRESET_LIST` | | answered by `PRESET_LIST` |
-| `PRESET_SAVE` | `{"name": "...", "scope": "/"}` | saves; answered by `PRESET_SAVED`, every client gets `PRESET_LIST` |
+| `PRESET_SAVE` | `{"name": "...", "scope": "/", "snapshot": bool}` | saves; answered by `PRESET_SAVED`, every client gets `PRESET_LIST`. A name with `/` goes in a sub-folder (`"Act 1/Intro"`). `snapshot` (default: only when the preset has no thumbnail yet) takes its thumbnail |
 | `PRESET_LOAD` | `{"name", "time": 2, "scope", "switchAt": 0.5, "ease": "smooth" \| "linear"}` | starts a transition; answered by `PRESET_LOADING` |
-| `PRESET_DELETE` | `{"name"}` | deletes the file; every client gets `PRESET_LIST` |
+| `PRESET_SNAPSHOT` | `{"name"}` | thumbnail of the preset: a JPEG of the Game view at the end of the frame, `thumbnailWidth` (192) pixels wide, saved as `<name>.jpg` next to the preset; every client then gets `PRESET_LIST` |
+| `PRESET_THUMBNAIL` | `{"name"}` | answered by `PRESET_THUMBNAIL` `{"name", "stamp", "jpeg": base64}` |
+| `PRESET_FOLDER` | `{"name": "Act 1"}` | creates a folder; every client gets `PRESET_LIST` |
+| `PRESET_MOVE` | `{"name", "to"}` | moves or renames a preset and its thumbnail (`"to": "Act 1/Intro"`); every client gets `PRESET_LIST` |
+| `PRESET_DELETE` | `{"name"}` | deletes the file and its thumbnail, or an empty folder (`"Act 1/"`); every client gets `PRESET_LIST` |
 | `STREAM` | rate in Hz (0 = off) | binary position stream; answered by `STREAM_LAYOUT` |
 
 ### Unity to client
@@ -89,7 +93,7 @@ Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DAT
 |---|---|
 | `VALUES` | `{"/address": value, ...}`: every listened value that changed since the last frame, whoever changed it (console, Chataigne, Timeline, scripts). Not echoed to the client that set it. Gradients and curves are checked once per second. |
 | `PATH_ADDED` / `PATH_REMOVED` | address: the highest node of a branch that appeared / disappeared (OSCQuery). `GET` it for its content. Sent to every client. |
-| `TREE`, `HOST_INFO`, `PRESET_LIST` (`[{"name", "scope", "saved"}]`), `PRESET_SAVED` (`{"name", "values"}`), `PRESET_LOADING` (`{"name", "values"}`), `STREAM_LAYOUT` | answers |
+| `TREE`, `HOST_INFO`, `PRESET_LIST` (`[{"name", "folder": true}, ..., {"name", "scope", "saved", "thumbnail": stamp}]`: folders first, then presets; `thumbnail` only when there is one, its stamp changes with it), `PRESET_SAVED` (`{"name", "values"}`), `PRESET_LOADING` (`{"name", "values"}`), `STREAM_LAYOUT` | answers |
 | `LISTS` | `{"balletNames": ["None", "Orb Group 1", ...]}`: the lists named by `OXI_OPTIONS` (None + every dancer group of Oxipital Core's `DancerGroups.All`). Sent on `LISTEN` and to every client when it changes (on structure changes). |
 | `ERROR` | message |
 
