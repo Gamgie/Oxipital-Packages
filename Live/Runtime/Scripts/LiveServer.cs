@@ -390,7 +390,12 @@ namespace Oxipital.Live
                 }
             }
 
-            if (changed.Count == 0) return;
+            if (changed.Count == 0)
+            {
+                // A SET that changed nothing must not hide the field's next change from its client
+                Array.Clear(setBy, 0, setBy.Length);
+                return;
+            }
             server.GetClients(clients);
             foreach (LiveSocketServer.Client c in clients)
             {
@@ -413,7 +418,7 @@ namespace Oxipital.Live
                 writer.EndObject();
                 if (n > 0) SendWriter(c, writer);
             }
-            foreach (int i in changed) setBy[i] = 0;
+            Array.Clear(setBy, 0, setBy.Length);
         }
 
         void SendWriter(LiveSocketServer.Client client, LiveJsonWriter w)

@@ -57,7 +57,7 @@ namespace UnityEngine
     public class PropertyAttribute : Attribute { }
     public class RangeAttribute : PropertyAttribute { public float min, max; public RangeAttribute(float a, float b) { min = a; max = b; } }
     public class TooltipAttribute : PropertyAttribute { public string tooltip; public TooltipAttribute(string t) { tooltip = t; } }
-    public class HeaderAttribute : PropertyAttribute { public HeaderAttribute(string h) { } }
+    public class HeaderAttribute : PropertyAttribute { public string header; public HeaderAttribute(string h) { header = h; } }
     public class SerializeField : Attribute { }
     public class HideInInspector : Attribute { }
     public class DisallowMultipleComponent : Attribute { }

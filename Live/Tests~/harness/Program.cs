@@ -10,10 +10,10 @@ public class FakeOrbGroup : MonoBehaviour {
     [Oxipital.BalletName] public string targetMasterBallet = "None";
     public string GroupName => gameObject.name;
     public enum RenderType { UnlitOpaque, UnlitAdditive, LitCube }
-    [Range(0, 120)] public float life = 20;
+    [Header("Emission")] [Range(0, 120)] public float life = 20;
     [Tooltip("tip")] public RenderType renderType = RenderType.UnlitAdditive;
     public bool infiniteLife;
-    public Color color = Color.white;
+    [Header("Appearance")] public Color color = Color.white;
     public Vector3 emitterScale = Vector3.one;
     public string textureName = "";
     public Gradient colorOverLife = new Gradient();

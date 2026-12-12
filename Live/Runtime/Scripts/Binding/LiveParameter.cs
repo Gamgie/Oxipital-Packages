@@ -28,6 +28,8 @@ namespace Oxipital.Live
         /// <summary>Name of a list of allowed strings the server sends apart (LISTS), e.g. "balletNames" for a field
         /// marked [BalletName] (Oxipital Core): the console shows a dropdown.</summary>
         public string optionsList;
+        /// <summary>The [Header] the field is under in the Inspector (OXI_HEADER): the console's section.</summary>
+        public string header;
         public bool isTransform;      // member of the Transform pseudo-component
 
         public Action<object, float[], int> read;

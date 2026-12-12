@@ -350,11 +350,25 @@ namespace Oxipital.Live
         {
             if (membersByType.TryGetValue(type, out List<LiveAccessor> list)) return list;
             list = new List<LiveAccessor>();
-            foreach (FieldInfo f in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
+            // In the Inspector's order (base class first, declaration order), each field under the last [Header] above
+            // it in its class: the console shows the same sections
+            var chain = new List<Type>();
+            for (Type t = type; t != null && t != typeof(MonoBehaviour) && t != typeof(object); t = t.BaseType) chain.Insert(0, t);
+            foreach (Type t in chain)
             {
-                if (HasDoNotExpose(f)) continue;
-                LiveAccessor a = LiveAccessor.ForField(f);
-                if (a != null) list.Add(a);
+                FieldInfo[] fields = t.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                Array.Sort(fields, (x, y) => x.MetadataToken.CompareTo(y.MetadataToken));
+                string header = null;
+                foreach (FieldInfo f in fields)
+                {
+                    HeaderAttribute h = f.GetCustomAttribute<HeaderAttribute>();
+                    if (h != null) header = h.header;
+                    if (HasDoNotExpose(f)) continue;
+                    LiveAccessor a = LiveAccessor.ForField(f);
+                    if (a == null) continue;
+                    a.header = header;
+                    list.Add(a);
+                }
             }
             foreach (MethodInfo m in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
             {
@@ -441,6 +455,7 @@ namespace Oxipital.Live
                 w.EndArray();
             }
             if (a.optionsList != null) { w.Key("OXI_OPTIONS"); w.Value(a.optionsList); }
+            if (a.header != null) { w.Key("OXI_HEADER"); w.Value(a.header); }
             if (a.enumNames != null)
             {
                 w.Key("RANGE");
