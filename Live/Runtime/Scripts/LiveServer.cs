@@ -274,11 +274,12 @@ namespace Oxipital.Live
 
         void RebuildTree(bool notify)
         {
-            HashSet<string> before = notify ? new HashSet<string>(tree.NodesByPath.Keys) : null;
+            HashSet<string> before = notify || pendingAdds.Count > 0 ? new HashSet<string>(tree.NodesByPath.Keys) : null;
             tree.Rebuild();
             signature = tree.ComputeSignature();
             setBy = new int[tree.Parameters.Count];
             player.Resolve(tree);
+            ApplyPendingAdds(before);
             bool listsChanged = UpdateBalletNames();
             if (!notify || server == null) return;
             if (listsChanged) { server.GetClients(clients); foreach (LiveSocketServer.Client c in clients) SendLists(c); }
@@ -292,6 +293,35 @@ namespace Oxipital.Live
             foreach (string path in after)
                 if (!before.Contains(path) && before.Contains(ParentOf(path))) Broadcast("PATH_ADDED", path);
             if (anyStream) foreach (LiveSocketServer.Client c in clients) if (c.state is ClientState s && s.streamInterval > 0) SendStreamLayout(c);
+        }
+
+        // ---------------------------------------------------------------- ADD with values
+
+        sealed class PendingAdd { public string manager; public Dictionary<string, object> values; public float until; }
+        readonly List<PendingAdd> pendingAdds = new List<PendingAdd>();
+
+        // The item a manager created after an ADD appears in the next rebuild: its values are set then, before the
+        // clients hear of it (PATH_ADDED), so the console gets it already typed (e.g. a Radial force)
+        void ApplyPendingAdds(HashSet<string> before)
+        {
+            for (int i = pendingAdds.Count - 1; i >= 0; i--)
+            {
+                PendingAdd add = pendingAdds[i];
+                string created = null;
+                if (before != null)
+                    foreach (string path in tree.NodesByPath.Keys)
+                        if (!before.Contains(path) && ParentOf(path) == add.manager) { created = path; break; }
+                if (created != null)
+                {
+                    foreach (KeyValuePair<string, object> kv in add.values)
+                    {
+                        try { SetValue(null, created + "/" + kv.Key, kv.Value); }
+                        catch (Exception e) { Debug.LogWarning("Oxipital Live: ADD " + created + "/" + kv.Key + ": " + e.Message); }
+                    }
+                    pendingAdds.RemoveAt(i);
+                }
+                else if (Time.unscaledTime > add.until) pendingAdds.RemoveAt(i);
+            }
         }
 
         // ---------------------------------------------------------------- lists (OXI_OPTIONS)
@@ -506,7 +536,15 @@ namespace Oxipital.Live
                     }
                 case "ADD":
                 case "REMOVE":
-                    ChangeCount(data as string, command == "ADD" ? 1 : -1);
+                    if (args != null)
+                    {
+                        // {"path": manager, "set": {"Component/field": value}}: values for the item it creates
+                        string manager = LiveJson.GetString(args, "path");
+                        ChangeCount(manager, command == "ADD" ? 1 : -1);
+                        if (command == "ADD" && args.TryGetValue("set", out object set) && set is Dictionary<string, object> values)
+                            pendingAdds.Add(new PendingAdd { manager = manager, values = values, until = Time.unscaledTime + 5 });
+                    }
+                    else ChangeCount(data as string, command == "ADD" ? 1 : -1);
                     break;
                 case "PRESET_LIST":
                     SendPresetList(client);

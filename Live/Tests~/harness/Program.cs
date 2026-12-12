@@ -22,6 +22,21 @@ public class FakeOrbGroup : MonoBehaviour {
     public float totalParticles; // moved by "Unity"
     public void ResetGroup() { life = 1; }
 }
+public class StandardForceGroup : MonoBehaviour {
+    public enum ForceType { Standard, Radial, Axial, Linear, Orthoradial, Curl, Perlin, Orthoaxial, Spiral }
+    [Header("General Parameters")] public ForceType forceType;
+    [Range(0, 1)] public float forceFactorInside = 1;
+    [Header("Radial")] [Range(0, 1)] public float radialIntensity;
+    [Header("Axial")] [Range(0, 1)] public float axialIntensity;
+}
+public class StandardForceManager : MonoBehaviour {
+    [Range(0, 16)] public float count = 0;
+    public List<GameObject> items = new List<GameObject>();
+    public void Tick() {
+        while ((int)Math.Ceiling(count) > items.Count) { var g = new GameObject("Force Group " + (items.Count + 1)); g.transform.SetParent(transform); g.AddComponent<StandardForceGroup>(); items.Add(g); }
+        while ((int)Math.Ceiling(count) < items.Count) { UnityEngine.Object.Destroy(items[items.Count - 1]); items.RemoveAt(items.Count - 1); }
+    }
+}
 public class OrbManager : MonoBehaviour {
     [Range(0, 16)] public float count = 1;
     public List<GameObject> items = new List<GameObject>();
@@ -41,6 +56,7 @@ static class Program {
     static void Main() {
         var ballet = new GameObject("Ballet"); var orbs = new GameObject("Orb Groups"); orbs.transform.SetParent(ballet.transform);
         var mgr = orbs.AddComponent<OrbManager>(); mgr.Tick();
+        var forces = new GameObject("Force Groups"); forces.transform.SetParent(ballet.transform); var fmgr = forces.AddComponent<StandardForceManager>();
         var cams = new GameObject("Cameras"); var cc = new GameObject("Camera Controller"); cc.transform.SetParent(cams.transform); cc.AddComponent<CameraController>();
         var live = new GameObject("Oxipital Live"); var server = live.AddComponent<LiveServer>();
         var rootScene = new GameObject("Root Scene"); ballet.transform.SetParent(rootScene.transform); cams.transform.SetParent(rootScene.transform);
@@ -56,7 +72,7 @@ static class Program {
             float t = (float)(DateTime.Now - start).TotalSeconds; Time.time = t; Time.unscaledTime = t;
             lock (typeof(Program)) {
                 long before = GC.GetAllocatedBytesForCurrentThread();
-                upd(); long mid1 = GC.GetAllocatedBytesForCurrentThread(); mgr.Tick();
+                upd(); long mid1 = GC.GetAllocatedBytesForCurrentThread(); mgr.Tick(); fmgr.Tick();
                 foreach (var g in mgr.items) { var og = (FakeOrbGroup)g.GetComponent(typeof(FakeOrbGroup)); if (og != null) og.totalParticles = (float)Math.Floor(t * 10); }
                 long mid2 = GC.GetAllocatedBytesForCurrentThread();
                 late();

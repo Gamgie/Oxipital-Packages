@@ -204,6 +204,14 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
   other. The rotation (look-at) is computed after, from the new place. Groups
   register in `DancerGroups.All` (`IDancerGroup`: name cached at OnEnable, dancer count and positions).
 
+### Force types (`StandardForceGroup.forceType`, branch GoldenOxipital)
+
+`forceType` (Standard, Radial, Axial, Linear, Orthoradial, Curl, Perlin, Orthoaxial, Spiral; append only) picks one
+kind of force, like MapGyver2's particle field "Force Type": outside Standard, `Update` zeroes every other kind's
+intensity before the buffer is filled, so the group is that force only. Standard = all intensities as set (the old
+behaviour, the default). Golden Oxipital shows only the General Parameters section and the type's own `[Header]`
+section (Curl = "Turbulence Curl"); keep the headers named after the types.
+
 ### Lights (`Core/Runtime/Scripts/Lights/`, 1.5.0)
 
 A ballet of HDRP lights, on the same item/manager pattern: `LightManager : BaseManager<LightGroup>` (`Ballet/Light
@@ -436,6 +444,10 @@ protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQu
   and one send thread per client, pooled ref-counted buffers (`LiveBuffer`); main thread work happens in
   `LiveServer.Update` (`[DefaultExecutionOrder(-1000)]`, so values set by the console or a preset apply this frame).
   `LiveJsonWriter` formats numbers itself (Mono's `StringBuilder.Append(float)` allocates).
+- Each field carries its `[Header]` (`OXI_HEADER`, the console groups the inspector by it) and fields come base class
+  first in declaration order (`MetadataToken`). `ADD` can carry values for the created group (`{"path", "set"}`),
+  applied before `PATH_ADDED`: the console's "Add Radial" etc. `setBy` (who set a value, not echoed back) is cleared every
+  frame: kept, a SET of an unchanged value hid the next change of that value from its client.
 - Presets (`LivePresets.cs`): JSON files in `StreamingAssets/presets`, scope `/` (limited to `presetRoots`,
   `/Ballet` and `/Cameras`) or a container (group preset, paths relative, loadable onto another group). Numeric
   values lerp (smoothstep), discrete ones (bool, enum, string, gradient, curve) switch at `switchAt`; addresses of

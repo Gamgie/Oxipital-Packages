@@ -10,8 +10,15 @@ namespace Oxipital
 {
     public class StandardForceGroup : DancerGroup<Dancer>
     {
+        /// <summary>Standard = every force below adds up. A specific type keeps only its own section: the other
+        /// intensities are held at 0 (the live console shows only that section). Append new types at the end.</summary>
+        public enum ForceType { Standard, Radial, Axial, Linear, Orthoradial, Curl, Perlin, Orthoaxial, Spiral }
+
         [Space(20)]
         [Header("General Parameters")]
+        [Tooltip("Standard: all the forces below add up. A specific type keeps only its own section (the other intensities stay at 0).")]
+        public ForceType forceType = ForceType.Standard;
+
         [Range(0, 1)]
         [InBuffer(0)]
         public float forceFactorInside = 1;
@@ -176,6 +183,25 @@ namespace Oxipital
         [Range(0, 1)]
         [InBuffer(42)]
         public float spiralDirection = 0f;
+
+        protected override void Update()
+        {
+            ApplyForceType();
+            base.Update();
+        }
+
+        void ApplyForceType()
+        {
+            if (forceType == ForceType.Standard) return;
+            if (forceType != ForceType.Radial) radialIntensity = 0;
+            if (forceType != ForceType.Axial) axialIntensity = 0;
+            if (forceType != ForceType.Linear) linearIntensity = 0;
+            if (forceType != ForceType.Orthoradial) orthoIntensity = 0;
+            if (forceType != ForceType.Curl) curlIntensity = 0;
+            if (forceType != ForceType.Perlin) perlinIntensity = 0;
+            if (forceType != ForceType.Orthoaxial) orthoaxialIntensity = 0;
+            if (forceType != ForceType.Spiral) spiralIntensity = 0;
+        }
 
         protected override Type getGroupType()
         {

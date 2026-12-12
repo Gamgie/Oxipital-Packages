@@ -46,6 +46,7 @@ A node: `FULL_PATH`, and `CONTENTS` for a container or, for a parameter:
 | `RANGE` | `[{"MIN": 0, "MAX": 1}]` from `[Range]` (one per component); enums `[{"VALS": [0, 1, ...]}]` |
 | `OXI_ENUM` | `[["UnlitOpaque", 0], ["UnlitAdditive", 1], ...]` |
 | `DESCRIPTION` | the `[Tooltip]` |
+| `OXI_HEADER` | the last `[Header]` above the field in its class (Unity Inspector sections); fields come base class first, in declaration order |
 | `OXI_OPTIONS` | name of the list of allowed strings of a string field, sent apart in `LISTS`: `balletNames` for a `[BalletName]` field (`targetMasterBallet`) |
 
 ## Values
@@ -75,7 +76,7 @@ Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DAT
 | `HOST_INFO` | | answered by `HOST_INFO` |
 | `SET` | `{"/address": value, ...}` | sets values (a trigger address calls it) |
 | `CALL` | address | calls a trigger |
-| `ADD` / `REMOVE` | a manager's address, e.g. `"/Ballet/Orb_Groups"` | count + 1 / − 1 (the manager adds or removes its last group) |
+| `ADD` / `REMOVE` | a manager's address, e.g. `"/Ballet/Orb_Groups"` | count + 1 / − 1 (the manager adds or removes its last group). `ADD` also takes `{"path": manager, "set": {"Component/field": value}}`: the values are set on the new group (relative to it) before its `PATH_ADDED` is sent, e.g. `{"path": "/Ballet/Force_Groups", "set": {"StandardForceGroup/forceType": 1}}` adds a radial force. Pending for 5 s. |
 | `PRESET_LIST` | | answered by `PRESET_LIST` |
 | `PRESET_SAVE` | `{"name": "...", "scope": "/"}` | saves; answered by `PRESET_SAVED`, every client gets `PRESET_LIST` |
 | `PRESET_LOAD` | `{"name", "time": 2, "scope", "switchAt": 0.5, "ease": "smooth" \| "linear"}` | starts a transition; answered by `PRESET_LOADING` |
