@@ -243,6 +243,13 @@ namespace Oxipital.Live
             }
 
             player.Step(tree, Time.deltaTime);
+
+            // NDI sources come and go on the network: looked up every 2 s while a client listens to an NDI field
+            if (anyListener && hasNdiField && Time.unscaledTime >= nextNdiScan)
+            {
+                nextNdiScan = Time.unscaledTime + 2;
+                if (UpdateNdiSources()) BroadcastLists();
+            }
         }
 
         void LateUpdate()
@@ -282,9 +289,12 @@ namespace Oxipital.Live
             setBy = new int[tree.Parameters.Count];
             player.Resolve(tree);
             ApplyPendingAdds(before);
+            hasNdiField = false;
+            foreach (LiveParameter p in tree.Parameters) if (p.accessor.optionsList == "ndiSources") { hasNdiField = true; break; }
             bool listsChanged = UpdateBalletNames();
+            if (hasNdiField && UpdateNdiSources()) listsChanged = true;
             if (!notify || server == null) return;
-            if (listsChanged) { server.GetClients(clients); foreach (LiveSocketServer.Client c in clients) SendLists(c); }
+            if (listsChanged) BroadcastLists();
 
             server.GetClients(clients);
             if (clients.Count == 0) return;
@@ -360,6 +370,48 @@ namespace Oxipital.Live
             return true;
         }
 
+        // "ndiSources": the NDI sources on the network (KlakNDI's NdiFinder.sourceNames, by reflection), the choices of
+        // an [NdiSourceName] field such as VideoInput.ndiName (Oxipital Core, when KlakNDI is installed).
+        readonly List<string> ndiSources = new List<string>();
+        bool hasNdiField;
+        float nextNdiScan;
+        static System.Reflection.PropertyInfo ndiSourceNames;
+        static bool ndiFinderSearched;
+
+        bool UpdateNdiSources()
+        {
+            if (!ndiFinderSearched)
+            {
+                ndiFinderSearched = true;
+                foreach (System.Reflection.Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    Type t = assembly.GetType("Klak.Ndi.NdiFinder", false);
+                    if (t != null) { ndiSourceNames = t.GetProperty("sourceNames", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static); break; }
+                }
+            }
+            var names = new List<string>();
+            try
+            {
+                if (ndiSourceNames?.GetValue(null) is IEnumerable<string> found)
+                    foreach (string n in found) if (!string.IsNullOrEmpty(n) && !names.Contains(n)) names.Add(n);
+            }
+            catch (Exception e) { Debug.LogWarning("Oxipital Live: NDI sources: " + e.Message); }
+            names.Sort(StringComparer.OrdinalIgnoreCase);
+            bool same = names.Count == ndiSources.Count;
+            for (int i = 0; same && i < names.Count; i++) same = names[i] == ndiSources[i];
+            if (same) return false;
+            ndiSources.Clear();
+            ndiSources.AddRange(names);
+            return true;
+        }
+
+        void BroadcastLists()
+        {
+            if (server == null) return;
+            server.GetClients(clients);
+            foreach (LiveSocketServer.Client c in clients) SendLists(c);
+        }
+
         void SendLists(LiveSocketServer.Client client)
         {
             Send(client, "LISTS", w =>
@@ -368,6 +420,10 @@ namespace Oxipital.Live
                 w.Key("balletNames");
                 w.BeginArray();
                 foreach (string n in balletNames) w.Value(n);
+                w.EndArray();
+                w.Key("ndiSources");
+                w.BeginArray();
+                foreach (string n in ndiSources) w.Value(n);
                 w.EndArray();
                 w.EndObject();
             });

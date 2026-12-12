@@ -242,6 +242,21 @@ Kinect → TouchDesigner → Spout ("OxipitalFlow") → `OpticalFlowSource` → 
 pushes the result into every `OrbGroup` through `OpticalFlowManager.ApplyTo` (the "Optical Flow Force" block,
 `Core/Runtime/VFX/Shaders/OpticalFlowForce.hlsl`). `FlowPlane` places the 2D flow in the 3D scene.
 
+### Video inputs: Spout or NDI (`Core/Runtime/Scripts/Ndi/`, branch GoldenOxipital)
+
+Media (pictures, videos, webcams, NDI, shared textures) live in MapGyver2, which sends them to Unity: Spout on the same
+machine (`Oxipital_InputTexture` for Core's `InputTexture`, `OxipitalFlow` for the optical flow), NDI from another one.
+`VideoInput` (assembly `Gamgie.Oxipital.Core.Ndi`, compiled only when `jp.keijiro.klak.ndi` is installed, like the
+splatting one) is added at Play to every object holding a `SpoutReceiver` (no scene edit): `source` Spout / Ndi,
+`ndiName` (`[NdiSourceName]`: Live lists the sources, the console shows a dropdown). In Ndi it switches the SpoutReceiver
+off and a DontSave child "NDI Receiver" (KlakNDI `NdiReceiver`) writes into the SpoutReceiver's `targetTexture`, so the
+readers are unchanged. A receiver made at run time needs KlakNDI's `NdiResources`: it comes from
+`Core/Runtime/Resources/OxipitalVideoInput.prefab` (component `VideoInputSettings`; a prefab because `.gitattributes` puts
+`*.asset` in Git LFS; field typed `ScriptableObject` so Core does not
+depend on KlakNDI; GUID `69304b86950074db7ba8caba75214004` of KlakNDI 2.1.6's asset). Limits: NDI is 8 bit (the
+`SpoutFlow` mode of the optical flow needs signed 16-bit values, so use `SpoutMaskComputeInUnity` over NDI), and the
+flow's working size follows the Spout sender only (`OpticalFlowSource` reads it from the SpoutReceiver).
+
 ### Live OSC control (OSCQuery / Chataigne)
 
 Public fields on `MonoBehaviour`s are auto-exposed over OSCQuery (via `com.benkuper.oscquery`) for control from
@@ -488,6 +503,7 @@ independent of that package.
 - `com.benkuper.oscquery` (scoped registry `package.openupm.com`) — OSCQuery server, live parameter exposure to
   Chataigne.
 - `jp.keijiro.klak.spout` / `jp.keijiro.klak.syphon` (scoped registry `registry.npmjs.com`) — video texture sharing.
+- `jp.keijiro.klak.ndi` (2.1.6 in the Engine, optional: not a dependency of Core) — NDI reception of `VideoInput`.
 - `org.nesnausk.gaussian-splatting` (git dependency, aras-p/UnityGaussianSplatting) — Gaussian splat rendering,
   optional, must be added by each project itself.
 - `com.unity.cloud.gltfast` — runtime `.glb` mesh loading (`MeshLoader` in `OrbGroup.cs`).

@@ -126,7 +126,11 @@ namespace Oxipital.Live
             if (tooltip != null) a.description = tooltip.tooltip;
             if (type == typeof(string))
                 foreach (object attribute in member.GetCustomAttributes(true))
-                    if (attribute.GetType().Name == "BalletNameAttribute") a.optionsList = "balletNames";
+                {
+                    string attributeName = attribute.GetType().Name;
+                    if (attributeName == "BalletNameAttribute") a.optionsList = "balletNames";
+                    else if (attributeName == "NdiSourceNameAttribute") a.optionsList = "ndiSources";
+                }
             if (type.IsEnum)
             {
                 a.enumNames = Enum.GetNames(type);

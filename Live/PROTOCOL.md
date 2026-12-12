@@ -47,7 +47,7 @@ A node: `FULL_PATH`, and `CONTENTS` for a container or, for a parameter:
 | `OXI_ENUM` | `[["UnlitOpaque", 0], ["UnlitAdditive", 1], ...]` |
 | `DESCRIPTION` | the `[Tooltip]` |
 | `OXI_HEADER` | the last `[Header]` above the field in its class (Unity Inspector sections); fields come base class first, in declaration order |
-| `OXI_OPTIONS` | name of the list of allowed strings of a string field, sent apart in `LISTS`: `balletNames` for a `[BalletName]` field (`targetMasterBallet`) |
+| `OXI_OPTIONS` | name of the list of allowed strings of a string field, sent apart in `LISTS`: `balletNames` for a `[BalletName]` field (`targetMasterBallet`), `ndiSources` for an `[NdiSourceName]` field (`VideoInput.ndiName`) |
 
 ## Values
 
@@ -94,7 +94,7 @@ Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DAT
 | `VALUES` | `{"/address": value, ...}`: every listened value that changed since the last frame, whoever changed it (console, Chataigne, Timeline, scripts). Not echoed to the client that set it. Gradients and curves are checked once per second. |
 | `PATH_ADDED` / `PATH_REMOVED` | address: the highest node of a branch that appeared / disappeared (OSCQuery). `GET` it for its content. Sent to every client. |
 | `TREE`, `HOST_INFO`, `PRESET_LIST` (`[{"name", "folder": true}, ..., {"name", "scope", "saved", "thumbnail": stamp}]`: folders first, then presets; `thumbnail` only when there is one, its stamp changes with it), `PRESET_SAVED` (`{"name", "values"}`), `PRESET_LOADING` (`{"name", "values"}`), `STREAM_LAYOUT` | answers |
-| `LISTS` | `{"balletNames": ["None", "Orb Group 1", ...]}`: the lists named by `OXI_OPTIONS` (None + every dancer group of Oxipital Core's `DancerGroups.All`). Sent on `LISTEN` and to every client when it changes (on structure changes). |
+| `LISTS` | `{"balletNames": ["None", "Orb Group 1", ...], "ndiSources": ["MACHINE (MapGyver)", ...]}`: the lists named by `OXI_OPTIONS`. `balletNames` = None + every dancer group of Oxipital Core's `DancerGroups.All`, sent on `LISTEN` and to every client when it changes (on structure changes); `ndiSources` = the NDI sources KlakNDI's `NdiFinder` sees, looked up every 2 s while a client listens and the scene has an NDI field. |
 | `ERROR` | message |
 
 ## Presets

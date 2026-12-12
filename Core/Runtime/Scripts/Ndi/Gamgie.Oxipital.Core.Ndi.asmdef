@@ -1,0 +1,26 @@
+{
+    "name": "Gamgie.Oxipital.Core.Ndi",
+    "rootNamespace": "Oxipital",
+    "references": [
+        "Gamgie.Oxipital.Core",
+        "Klak.Ndi.Runtime",
+        "Klak.Spout.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "OXIPITAL_KLAK_NDI"
+    ],
+    "versionDefines": [
+        {
+            "name": "jp.keijiro.klak.ndi",
+            "expression": "2.0.0",
+            "define": "OXIPITAL_KLAK_NDI"
+        }
+    ],
+    "noEngineReferences": false
+}

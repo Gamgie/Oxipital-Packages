@@ -4,6 +4,7 @@ using UnityEngine; using UnityEngine.SceneManagement; using Oxipital.Live;
 public class Dancer : MonoBehaviour { public float weight = 1, intensity = 0.5f, size = 1; }
 namespace Oxipital {
     public class BalletNameAttribute : System.Attribute { }
+    public class NdiSourceNameAttribute : System.Attribute { }
     public static class DancerGroups { public static readonly List<FakeOrbGroup> All = new List<FakeOrbGroup>(); }
 }
 public class FakeOrbGroup : MonoBehaviour {
@@ -57,6 +58,8 @@ public class CameraController : MonoBehaviour {
     [Header("Camera type")] public CameraMovementType cameraType; public float cameraTransitionDuration = 1;
     [Header("Xwing")] public bool showXwing;
 }
+namespace Klak.Ndi { public static class NdiFinder { public static System.Collections.Generic.IEnumerable<string> sourceNames => new[] { "STUDIO (MapGyver)", "PC (OBS)" }; } }
+public class VideoInput : MonoBehaviour { public enum VideoSource { Spout, Ndi } [Header("Video Input")] public VideoSource source; [Oxipital.NdiSourceName] public string ndiName = ""; }
 public class CameraMovement : MonoBehaviour { public CameraController.CameraMovementType type; }
 public class OrbitalMovement : CameraMovement { public float rotateYSpeed; public float rotateXSpeed; public Vector3 positionTarget; }
 public class SpaceshipMovement : CameraMovement { public float speed = 1; public float rotationSpeed = 1; }
@@ -80,6 +83,7 @@ static class Program {
         var mgr = orbs.AddComponent<OrbManager>(); mgr.Tick();
         var forces = new GameObject("Force Groups"); forces.transform.SetParent(ballet.transform); var fmgr = forces.AddComponent<StandardForceManager>();
         var cams = new GameObject("Cameras"); var cc = new GameObject("Camera Controller"); cc.transform.SetParent(cams.transform); cc.AddComponent<CameraController>();
+        var spoutIn = new GameObject("Unity Spout Oxipital"); spoutIn.transform.SetParent(cams.transform); spoutIn.AddComponent<VideoInput>();
         var mainCam = new GameObject("Main Camera"); mainCam.transform.SetParent(cams.transform); mainCam.AddComponent<CameraProjection>();
         foreach (var (n, t) in new[] { ("Orbital Camera target", typeof(OrbitalMovement)), ("Spaceship Camera target", typeof(SpaceshipMovement)), ("Sensor Camera target", typeof(SensorMovement)), ("Manual Camera target", typeof(ManualMovement)) }) {
             var o = new GameObject(n); o.transform.SetParent(cams.transform); ((CameraMovement)o.AddComponent(t)).type = t == typeof(OrbitalMovement) ? CameraController.CameraMovementType.Orbital : t == typeof(SpaceshipMovement) ? CameraController.CameraMovementType.Spaceship : t == typeof(SensorMovement) ? CameraController.CameraMovementType.Sensor : CameraController.CameraMovementType.Manual;
