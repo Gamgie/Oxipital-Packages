@@ -92,8 +92,31 @@ namespace Oxipital.Live
 
         // ---------------------------------------------------------------- lifecycle
 
+#if !OXIPITAL_LIVE_NO_AUTOSTART
+        /// <summary>Started on its own at Play when no scene has one (define OXIPITAL_LIVE_NO_AUTOSTART to opt out),
+        /// so the console finds Unity after every Play without a scene change. A LiveServer that a scene brings later
+        /// replaces it (its own settings win).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void AutoStart()
+        {
+            if (Instance != null || FindFirstObjectByType<LiveServer>(FindObjectsInactive.Include) != null) return;
+            var go = new GameObject("Oxipital Live Server (auto)");
+            DontDestroyOnLoad(go);
+            go.AddComponent<LiveServer>().autoStarted = true;
+        }
+#endif
+
+        bool autoStarted;
+
         void OnEnable()
         {
+            if (Instance != null && Instance != this && Instance.autoStarted)
+            {
+                // A scene brought its own server: the automatic one gives way (stopped now, so the port is free)
+                LiveServer auto = Instance;
+                auto.enabled = false;
+                Destroy(auto.gameObject);
+            }
             if (Instance != null && Instance != this)
             {
                 Debug.LogWarning("Oxipital Live: a second LiveServer was disabled (" + name + ")");

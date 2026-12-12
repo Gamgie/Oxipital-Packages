@@ -417,7 +417,10 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
 
 ### Live server (`Live/Runtime/Scripts/`, 1.9.0)
 
-`LiveServer` (component, *Oxipital > Live Server*, Play mode only, port 9020) serves the scene to a live console; the
+`LiveServer` (component, *Oxipital > Live Server*, Play mode only, port 9020) serves the scene to a live console. When no
+scene has one, it starts on its own at Play (`AutoStart`, `RuntimeInitializeOnLoadMethod` AfterSceneLoad, a DontDestroyOnLoad
+object "Oxipital Live Server (auto)"; a disabled or inactive LiveServer in the scene prevents it; define
+`OXIPITAL_LIVE_NO_AUTOSTART` to opt out); a LiveServer brought later by a scene replaces it; the
 protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQuery: Chataigne is unaffected.
 - `LiveTree` builds the address tree like OSCQuery (`/Object/Child/ComponentShortName/field`, from `OSCQuery.rootObject`
   found by reflection in `Start` and on every scene load/unload, since `OnEnable` of the first scene runs before that scene is loaded; names sanitised the same way: spaces to `_`, no parentheses; public fields of

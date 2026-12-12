@@ -10,6 +10,8 @@ namespace UnityEngine
         public static bool operator !=(Object a, Object b) => !(a == b);
         public override bool Equals(object o) => ReferenceEquals(this, o); public override int GetHashCode() => id;
         public static implicit operator bool(Object o) => o != null;
+        public static T FindFirstObjectByType<T>(FindObjectsInactive inactive) where T : Object => null;
+        public static void DontDestroyOnLoad(Object o) { }
         public static void Destroy(Object o) { o.destroyed = true; if (o is GameObject g) { g.transform.SetParent(null); foreach (var c in g.comps) c.destroyed = true; } }
     }
     [Flags] public enum HideFlags { None = 0, HideInHierarchy = 1, DontSave = 52 }
@@ -60,6 +62,9 @@ namespace UnityEngine
     public class HideInInspector : Attribute { }
     public class DisallowMultipleComponent : Attribute { }
     public class AddComponentMenu : Attribute { public AddComponentMenu(string m) { } }
+    public enum FindObjectsInactive { Exclude, Include }
+    public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad }
+    public class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) { } }
     public class DefaultExecutionOrder : Attribute { public DefaultExecutionOrder(int o) { } }
 }
 namespace UnityEngine.SceneManagement
