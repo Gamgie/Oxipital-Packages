@@ -10,6 +10,8 @@ namespace Oxipital
     /// while it is on, the Game view shows nothing (the camera no longer renders to the screen). Off in a full dome
     /// setup (CameraController.isFullDome: the dome rig renders, not the main camera). Disabled, it gives the camera
     /// back to the screen and frees the texture. The texture is never saved in the scene.
+    /// While a CameraProjection mode is on (dome, equirectangular...), it sends the projection's output instead
+    /// (its own size), and frees its own texture.
     /// </summary>
     [ExecuteInEditMode]
     public class CameraSpoutManager : MonoBehaviour
@@ -22,16 +24,22 @@ namespace Oxipital
         public int width;
         public int height;
         public RenderTextureFormat rtFormat;
+        // Optional: found in the scene when empty
+        public CameraProjection projection;
         #endregion
 
         #region Private members
         RenderTexture m_renderTexture;
         CameraController m_cameraController;
         bool m_warnedSize;
+        Texture m_sentTexture;
         #endregion
 
-        /// <summary>The texture the camera renders into while the output is on (null when off).</summary>
-        public RenderTexture OutputTexture => isActiveAndEnabled ? m_renderTexture : null;
+        /// <summary>The texture sent while the output is on (null when off): the projection's output while a
+        /// projection mode is on, otherwise the texture the camera renders into.</summary>
+        public RenderTexture OutputTexture => isActiveAndEnabled ? (ProjectionTexture != null ? ProjectionTexture : m_renderTexture) : null;
+
+        RenderTexture ProjectionTexture => projection != null ? projection.OutputTexture : null;
 
         static bool IsMac => Application.platform == RuntimePlatform.OSXPlayer || Application.platform == RuntimePlatform.OSXEditor;
         static bool IsWindows => Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor;
@@ -44,6 +52,10 @@ namespace Oxipital
             if (m_cameraController == null)
             {
                 m_cameraController = FindFirstObjectByType<CameraController>();
+            }
+            if (projection == null)
+            {
+                projection = FindFirstObjectByType<CameraProjection>();
             }
 
             if (m_cameraController != null && m_cameraController.isFullDome)
@@ -61,6 +73,7 @@ namespace Oxipital
         {
             if (spoutSender != null) spoutSender.enabled = false;
             if (syphonServer != null) syphonServer.enabled = false;
+            m_sentTexture = null;
 
             // Give the camera back to the screen
             if (mainCamera != null && mainCamera.targetTexture == m_renderTexture)
@@ -76,6 +89,20 @@ namespace Oxipital
 
         void UpdateTexture()
         {
+            // A projection mode is on: send its output, the main camera is off
+            RenderTexture projected = ProjectionTexture;
+            if (projected != null)
+            {
+                if (m_renderTexture != null)
+                {
+                    if (mainCamera != null && mainCamera.targetTexture == m_renderTexture)
+                        mainCamera.targetTexture = null;
+                    ReleaseTexture();
+                }
+                SetSource(projected);
+                return;
+            }
+
             if(width <= 0 || height <= 0)
     		{
                 if (!m_warnedSize)
@@ -99,20 +126,26 @@ namespace Oxipital
                 m_renderTexture.hideFlags = HideFlags.DontSave;
                 m_renderTexture.Create();
 
-                if (IsMac && syphonServer != null)
-                    syphonServer.SourceTexture = m_renderTexture;
-                else if (IsWindows && spoutSender != null)
-                    spoutSender.sourceTexture = m_renderTexture;
-
                 if (mainCamera != null)
                     mainCamera.targetTexture = m_renderTexture;
+            }
+            SetSource(m_renderTexture);
+        }
 
+        void SetSource(RenderTexture texture)
+        {
+            if (m_sentTexture == texture)
+                return;
+            m_sentTexture = texture;
+
+            if (IsMac && syphonServer != null)
+                syphonServer.SourceTexture = texture;
+            else if (IsWindows && spoutSender != null)
+            {
+                spoutSender.sourceTexture = texture;
                 // Disable and enable again to re-init the plugin
-                if (IsWindows && spoutSender != null)
-                {
-                    spoutSender.enabled = false;
-                    spoutSender.enabled = true;
-                }
+                spoutSender.enabled = false;
+                spoutSender.enabled = true;
             }
         }
 

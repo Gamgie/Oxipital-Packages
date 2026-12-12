@@ -329,6 +329,20 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
     `rollSpeed`, from the view it took over.
   - Drift: brownian (3-octave simplex) wandering of position and view, seeded by `driftSeed` and timed by
     `Time.deltaTime`, so a Recorder render repeats (Cinemachine's Perlin noise reseeds at random each run).
+- `CameraProjection` (1.8.0, on `Main Camera` in `Cameras.prefab`; the Engine scenes have their own Main Camera, add it
+  there) gives the main camera MapGyver-like projection modes: `Standard` (nothing changes), `Dome180` / `Dome210`
+  (angular fisheye, `domeTilt` 0 = zenith up with the front at the bottom of the image, 90 = looking forward),
+  `Equirectangular`, `Cylinder` (`cylinderAngle`, `cylinderVerticalFov`), `Room` (3 x 2 atlas: left, front, right /
+  back, down, up). A new mode goes at the END of the enum. Outside Standard it switches the source camera off and
+  renders up to six 90 degree face cameras (children of it, created in Play mode, `DontSave`, settings copied from it
+  and its `HDAdditionalCameraData`) into HDR (`ARGBHalf`) textures, then `Shaders/CameraProjection.shader` composes
+  them into `OutputTexture` in `RenderPipelineManager.endContextRendering`. Only the faces the mode sees render
+  (`UpdateNeededFaces` samples the output on a 64 x 64 grid, only when a parameter changes; the C# `Direction` and
+  the shader must stay in sync). `CameraSpoutManager` sends `OutputTexture` instead of its own texture while a mode
+  is on. Each face is a full HDRP render (GPU cost x faces) and screen-space effects run per face: automatic
+  exposure, vignette, lens distortion, DoF or a wide bloom show at face borders. It replaces `com.pfc.dome-tools`
+  (8-bit `RenderToCubemap`, a coroutine per frame, fisheye only) once validated on a real dome; until then the old
+  rig stays in Engine's dome scene.
 - `DomeCameraRigFollow` re-targets a dome rig transform to follow a camera target, compensating for the
   `com.pfc.dome-tools` rig being offset from the projection center (the dome-tools package itself is only
   needed by projects with dome scenes, it is not a dependency of the package). It follows right after the brain
