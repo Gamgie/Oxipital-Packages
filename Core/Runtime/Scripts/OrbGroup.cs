@@ -864,10 +864,10 @@ namespace Oxipital
             return life;
         }
 
+        /// <summary>Same as ResetParticles (kept for Chataigne's "Kill All Particle"; Golden Oxipital shows Reset only).</summary>
         public void killAllParticle()
         {
-            vfx.Reinit();
-            infiniteCount = 0;
+            ResetParticles();
         }
 
         public new void ResetPattern()

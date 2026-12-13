@@ -164,7 +164,11 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
     (`colorLife`, `colorSpeed` + `colorSpeedRange`, still used by Chataigne sessions) rebuild them when they change, and
     `color` too as long as the life gradient was not edited. `colorLifeRange` was removed (Clément, 2026-12-13).
     `paused` (VisualEffect.pause), `emitting` (off: no spawn; infinite life keeps its alive particles) and
-    `ResetParticles()` (Reinit) form the "Simulation" header; `emitterScale` moved under "Emission" (same slot 32).
+    `ResetParticles()` (Reinit; `killAllParticle()` now calls it) form the "Simulation" header; `emitterScale` moved under "Emission" (same slot 32).
+  - **Colour over speed** (branch GoldenOxipital): in `OxipitalOutputQuadUnlit` and `OxipitalOutputMesh` the Set Color over
+    Speed block blends (Composition Blend, Blend = `colorSpeedBlend`, slot 17) like the life one (`colorLifeBlend`, 16);
+    it used to Add the gradient onto the colour, so a white colour with a red gradient only turned pink. Its SpeedRange is
+    (0, `colorMaxSpeed` x 10): at 0 every moving particle takes the right end of the gradient.
   - **Lit material** (1.7.0): `OrbGroup.metallic` (0) and `smoothness` (0.5) feed the exposed "Metallic" and
     "Smoothness" of `OrbVFX` (linked to the Lit Mesh output's slots, so one value per group), set every frame. Metal
     reflects its surroundings: in a dark scene it only shows the highlights of the lights (raise smoothness).
