@@ -19,7 +19,7 @@ namespace Oxipital
 
 		[Header("Patterns")]
 		[Range(0, 10)]
-		public float patternSize = 1; // Size of this pattern
+		public float patternSize = 0; // Size of this pattern (0 by default: the members start at the centre)
 
 		[Range(0, 1)]
 		public float patternSizeSpread = 0;

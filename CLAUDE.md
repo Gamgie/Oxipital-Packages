@@ -193,7 +193,7 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
   noise) apply in local units. Before 1.6.0 each pattern rescaled the running sum, so two active patterns put the first
   one at patternSize squared. `LineDancePattern.lineAxis` (X by default) and `oscillationAxis`: with lineAxis Z,
   across the circle's XY plane, Line + Circle (both Add) is a helix.
-- Default shape (branch GoldenOxipital): `CircleDancePattern` weight 1, `ManualDancePattern` 0 in the Orb, Force and Light
+- Default shape (branch GoldenOxipital): `patternSize` 0, `CircleDancePattern` weight 1, `ManualDancePattern` 0 in the Orb, Force and Light
   Group prefabs, as the Chataigne module's defaults already were (Orb Group Augmenta unchanged).
 - `NoiseDancePattern` (`Ballet/Patterns`, on every group prefab, weight 0): brownian wandering of each dancer
   (`amplitude` in group local units, `frequency`, `axes`, `seed`), added after the patternSize scaling, on its own
