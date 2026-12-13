@@ -7,10 +7,19 @@ namespace Oxipital {
     public class NdiSourceNameAttribute : System.Attribute { }
     public static class DancerGroups { public static readonly List<FakeOrbGroup> All = new List<FakeOrbGroup>(); }
 }
+public class DancePattern : MonoBehaviour { public enum BlendMode { Add, Multiply, Replace } public BlendMode blendMode; [Range(0, 1)] public float weight = 1; [Range(0, 1)] public float speedWeight = 1; }
+public class CircleDancePattern : DancePattern { }
+public class LineDancePattern : DancePattern { [Range(0, 1)] public float oscilatingSize = 1; public Vector3 lineAxis = new Vector3(1, 0, 0); }
+public class NoiseDancePattern : DancePattern { [Range(0, 20)] public float amplitude = 1; public int seed; }
 public class FakeOrbGroup : MonoBehaviour {
+    [Range(0, 16)] public float count = 3;
+    [Header("Patterns")] [Range(0, 10)] public float patternSize = 1;
+    [Header("Dancer")] [Range(0, 10)] public float dancerSize = 1; [Range(0, 1)] public float dancerIntensity = 1;
+    [Header("Master")]
     [Oxipital.BalletName] public string targetMasterBallet = "None";
+    public float masterBalletTransition = 2;
     public string GroupName => gameObject.name;
-    public enum RenderType { UnlitOpaque, UnlitAdditive, LitCube }
+    public enum RenderType { UnlitOpaque, UnlitAdditive, LitCube, LitSphere, LitMesh }
     [Header("Emission")] [Range(0, 120)] public float life = 20;
     [Tooltip("tip")] public RenderType renderType = RenderType.UnlitAdditive;
     public bool infiniteLife;
@@ -20,6 +29,9 @@ public class FakeOrbGroup : MonoBehaviour {
     public Gradient colorOverLife = new Gradient();
     public AnimationCurve sizeOverLife = new AnimationCurve(new Keyframe(0, 0, 0, 2), new Keyframe(0.5f, 1, 0, 0), new Keyframe(1, 0, -2, 0));
     public int maxInfiniteParticles = 100000;
+    [Range(0, 1)] public float metallic; [Range(0, 1)] public float smoothness = 0.5f;
+    public enum BoundsMode { Off, Wall, Soft, Wrap }
+    [Header("Bounds")] public BoundsMode boundsMode; public Vector3 boundsSize = new Vector3(20, 20, 20);
     [global::OSCQuery.DoNotExpose] public float hidden;
     public float totalParticles; // moved by "Unity"
     public void ResetGroup() { life = 1; }
@@ -45,6 +57,7 @@ public class OrbManager : MonoBehaviour {
     public void Tick() {
         while (Mathf.RoundToInt((float)Math.Ceiling(count)) > items.Count) {
             var g = new GameObject("Orb Group " + (items.Count + 1)); g.transform.SetParent(transform); Oxipital.DancerGroups.All.Add(g.AddComponent<FakeOrbGroup>());
+            g.AddComponent<CircleDancePattern>(); g.AddComponent<LineDancePattern>().weight = 0; g.AddComponent<NoiseDancePattern>().weight = 0;
             for (int i = 0; i < 3; i++) { var d = new GameObject("Dancer"); d.transform.SetParent(g.transform); d.AddComponent<Dancer>(); }
             items.Add(g);
         }

@@ -164,6 +164,12 @@ namespace Oxipital
     [RequireComponent(typeof(VisualEffect))]
     public class OrbGroup : DancerGroup<Dancer>
     {
+        [Header("Simulation")]
+        [Tooltip("Freezes the particles of this orb group (the VFX stops simulating and spawning).")]
+        public bool paused = false;
+        [Tooltip("Off: no new particle is born; the living ones finish their life (infinite life: they stay).")]
+        public bool emitting = true;
+
         [Header("Emission")]
         [InBuffer(0)]
         [Range(0, 120)]
@@ -195,6 +201,9 @@ namespace Oxipital
         [InBuffer(5)]
         [Range(0, 1)]
         public float emitterVolumeFactor = 0;
+        [InBuffer(32)]
+        [Tooltip("Scale of the emitter shape on each axis.")]
+        public Vector3 emitterScale = Vector3.one;
 
         [InBuffer(6)]
         [Range(0, 1)]
@@ -222,17 +231,19 @@ namespace Oxipital
         [ColorUsage(true, true)]
         public Color color = Color.white;
 
+        [Tooltip("Legacy (Chataigne): setting it rebuilds Color Over Life from Color to this colour. Edit the gradient instead.")]
         public Color colorLife = Color.black;
-        [Range(0, 1)]
-        public float colorLifeRange = 1;
+        [Tooltip("Colour of a particle from its birth (left) to its death (right). Sent to the VFX x the HDR multiplier.")]
         public Gradient colorOverLife;
 		[InBuffer(16)]
 		[Range(0, 1)]
 		public float colorLifeBlend = 0;
 
+		[Tooltip("Legacy (Chataigne): setting it (or its range) rebuilds Color Over Speed. Edit the gradient instead.")]
 		public Color colorSpeed = Color.black;
 		[Range(0, 1)]
 		public float colorSpeedRange = 1;
+		[Tooltip("Colour of a particle from still (left) to Color Max Speed (right). Sent to the VFX x the HDR multiplier.")]
 		public Gradient colorOverSpeed;
 		[InBuffer(17)]
 		[Range(0, 1)]
@@ -323,8 +334,6 @@ namespace Oxipital
         [InBuffer(31)]
         public bool activateCollision = false;
         
-        [InBuffer(32)]
-        public Vector3 emitterScale = Vector3.one;
 
         // Infinite life bookkeeping
         public int maxInfiniteParticles = 100000;
@@ -419,7 +428,14 @@ namespace Oxipital
         readonly GradientAlphaKey[] gradientAlphaKeys = new GradientAlphaKey[2];
         bool gradientsSent;
         Color sentColor, sentColorLife, sentColorSpeed;
-        float sentColorLifeRange, sentColorSpeedRange, sentHdrMultiplier;
+        float sentColorSpeedRange, sentHdrMultiplier;
+        // Gradients as edited (console, presets) are sent x HDR through these copies; samples detect edits without allocating
+        Gradient vfxColorOverLife, vfxColorOverSpeed;
+        const int GRADIENT_SAMPLES = 9;
+        readonly Color[] sentLifeSamples = new Color[GRADIENT_SAMPLES], sentSpeedSamples = new Color[GRADIENT_SAMPLES];
+        // False while the gradient is the one built from the legacy colours: then Color still drives its start
+        bool lifeAuthored, speedAuthored;
+        bool sentPaused;
 
         Texture emitterColorTexture; // last texture sent as "Emitter Color"
         string textureFolderPathUsed, textureNameUsed, textureFullPath;
@@ -466,7 +482,8 @@ namespace Oxipital
 
 			bool isDying = killProgress > 0;
             // In infinite life mode, particles are only spawned by the SpawnInfinite event
-            vfx.SetFloat(emitterIntensityID, isDying || infiniteLife ? 0 : dancerIntensity);
+            vfx.SetFloat(emitterIntensityID, isDying || infiniteLife || !emitting ? 0 : dancerIntensity);
+            if (paused != sentPaused) { vfx.pause = paused; sentPaused = paused; }
             vfx.SetGraphicsBuffer(orbBufferID, buffer);
             updateGradients();
             updateParticleMesh();
@@ -604,28 +621,84 @@ namespace Oxipital
 
         }
 
-        // The gradients only depend on these parameters : rebuilt and sent to the VFX when one of them changes
+        // Color Over Life / Over Speed are the gradients themselves (edited from the console or a preset), sent to the
+        // VFX x the HDR multiplier when they change. The legacy colours (colorLife, colorSpeed + range, used by Chataigne
+        // sessions) rebuild them when they change; Color also does, as long as the life gradient was not edited by hand.
         void updateGradients()
         {
-            if (gradientsSent && colorOverLife != null && colorOverSpeed != null
-                && color == sentColor && colorLife == sentColorLife && colorSpeed == sentColorSpeed
-                && colorLifeRange == sentColorLifeRange && colorSpeedRange == sentColorSpeedRange && hdrMultiplier == sentHdrMultiplier)
-                return;
+            if (colorOverLife == null) { colorOverLife = new Gradient(); gradientsSent = false; }
+            if (colorOverSpeed == null) { colorOverSpeed = new Gradient(); gradientsSent = false; }
 
-            if (colorOverLife == null) colorOverLife = new Gradient();
-            if (colorOverSpeed == null) colorOverSpeed = new Gradient();
-            setGradientKeys(colorOverLife, color, colorLife, 0, 1, 0, colorLifeRange);
-            setGradientKeys(colorOverSpeed, Color.black, colorSpeed, 1, 1, (1 - colorSpeedRange), 1);
-            vfx.SetGradient(colorOverLifeID, colorOverLife);
-            vfx.SetGradient(colorOverSpeedID, colorOverSpeed);
+            bool lifeLegacy = !gradientsSent || colorLife != sentColorLife || (!lifeAuthored && color != sentColor);
+            bool speedLegacy = !gradientsSent || colorSpeed != sentColorSpeed || colorSpeedRange != sentColorSpeedRange;
+            if (lifeLegacy)
+            {
+                setGradientKeys(colorOverLife, color, colorLife, 0, 1, 0, 1);
+                lifeAuthored = false;
+            }
+            if (speedLegacy)
+            {
+                setGradientKeys(colorOverSpeed, Color.black, colorSpeed, 1, 1, 1 - colorSpeedRange, 1);
+                speedAuthored = false;
+            }
+            bool hdrChanged = !gradientsSent || hdrMultiplier != sentHdrMultiplier;
+            bool lifeEdited = !lifeLegacy && !SameSamples(colorOverLife, sentLifeSamples);
+            bool speedEdited = !speedLegacy && !SameSamples(colorOverSpeed, sentSpeedSamples);
+            if (lifeEdited) lifeAuthored = true;
+            if (speedEdited) speedAuthored = true;
+
+            if (lifeLegacy || lifeEdited || hdrChanged)
+            {
+                SendScaled(colorOverLife, ref vfxColorOverLife, colorOverLifeID);
+                Sample(colorOverLife, sentLifeSamples);
+            }
+            if (speedLegacy || speedEdited || hdrChanged)
+            {
+                SendScaled(colorOverSpeed, ref vfxColorOverSpeed, colorOverSpeedID);
+                Sample(colorOverSpeed, sentSpeedSamples);
+            }
 
             gradientsSent = true;
             sentColor = color;
             sentColorLife = colorLife;
             sentColorSpeed = colorSpeed;
-            sentColorLifeRange = colorLifeRange;
             sentColorSpeedRange = colorSpeedRange;
             sentHdrMultiplier = hdrMultiplier;
+        }
+
+        static bool SameSamples(Gradient gradient, Color[] samples)
+        {
+            for (int i = 0; i < GRADIENT_SAMPLES; i++)
+                if (gradient.Evaluate(i / (GRADIENT_SAMPLES - 1f)) != samples[i]) return false;
+            return true;
+        }
+
+        static void Sample(Gradient gradient, Color[] samples)
+        {
+            for (int i = 0; i < GRADIENT_SAMPLES; i++) samples[i] = gradient.Evaluate(i / (GRADIENT_SAMPLES - 1f));
+        }
+
+        // Only when the gradient or the HDR multiplier changes (colorKeys / alphaKeys allocate)
+        void SendScaled(Gradient source, ref Gradient copy, int propertyID)
+        {
+            if (copy == null) copy = new Gradient();
+            float hdr = (float)Math.Pow(2, hdrMultiplier * 5);
+            GradientColorKey[] colors = source.colorKeys;
+            for (int i = 0; i < colors.Length; i++) colors[i].color *= hdr;
+            copy.mode = source.mode;
+            copy.SetKeys(colors, source.alphaKeys);
+            vfx.SetGradient(propertyID, copy);
+        }
+
+        /// <summary>Restarts the particles of this group (also while paused).</summary>
+        public void ResetParticles()
+        {
+            if (vfx == null) return;
+            vfx.Reinit();
+            infiniteCount = 0;
+            infiniteRankBase = 0;
+            recentSpawns.Clear();
+            recentSpawnCount = 0;
         }
 
         // Sent to the VFX only when it changes ; without mesh the VFX keeps its default one (the sphere)
@@ -648,7 +721,8 @@ namespace Oxipital
         // Growing the count spawns the missing ranks, shrinking it kills the ranks above the count.
         void updateInfiniteLife()
         {
-            int target = infiniteLife ? Mathf.RoundToInt(dancerIntensity * maxInfiniteParticles) : 0;
+            // Not emitting: the alive infinite particles stay, none is added
+            int target = !infiniteLife ? 0 : emitting ? Mathf.RoundToInt(dancerIntensity * maxInfiniteParticles) : Mathf.RoundToInt(infiniteCount);
 
             infiniteCount = Mathf.Min(infiniteCount, target);
             infiniteRankBase = infiniteCount;
@@ -814,10 +888,9 @@ namespace Oxipital
             if (timeA == 0)
                 timeA = 0.001f;
 
-            float hdr = (float)Math.Pow(2, hdrMultiplier * 5);
-            gradientColorKeys[0].color = colorA * hdr;
+            gradientColorKeys[0].color = colorA;
             gradientColorKeys[0].time = timeA;
-            gradientColorKeys[1].color = colorB * hdr;
+            gradientColorKeys[1].color = colorB;
             gradientColorKeys[1].time = timeB;
             gradientAlphaKeys[0].alpha = alphaKeyA;
             gradientAlphaKeys[0].time = timeA;
