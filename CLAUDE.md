@@ -484,6 +484,10 @@ protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQu
   Spout texture; halved step by step, JPEG); taken for a new
   preset and by `PRESET_SNAPSHOT`. Delete and move also remove the `.meta` files the Editor writes in StreamingAssets
   (otherwise a folder never looked empty). `LiveSnapshot.cs` is left out of the stub build (`Tests~/stubs/LiveSnapshotStub.cs`).
+- Camera preview (`LivePreview.cs`, command `PREVIEW`): a small JPEG of the camera's image a few times a second,
+  for the console's Camera panel: halving blits into kept render textures, `AsyncGPUReadback`, then
+  `ImageConversion.EncodeArrayToJPG` on a worker thread; binary messages `OXPV`. Left out of the stub build
+  (`Tests~/stubs/LivePreviewStub.cs`).
 - Checked outside Unity with stub UnityEngine types (dotnet, netstandard2.1) and a Node WebSocket client, then in
   the Engine (2026-12-12, scene Oxipital HDRP): compiles clean, protocol OK, LateUpdate 0.1 ms mean with a listener,
   ~34 B/frame of garbage on average, all from the once-a-second gradient check (8 OrbGroup gradients).

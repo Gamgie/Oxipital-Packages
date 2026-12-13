@@ -52,6 +52,7 @@ namespace UnityEngine
     public static class Mathf {
         public static int RoundToInt(float f) => (int)Math.Round(f, MidpointRounding.ToEven); public static float Round(float f) => (float)Math.Round(f);
         public static float Max(float a, float b) => Math.Max(a, b); public static float Min(float a, float b) => Math.Min(a, b); public static float Clamp01(float f) => Math.Clamp(f, 0, 1);
+        public static int Max(int a, int b) => Math.Max(a, b); public static int Min(int a, int b) => Math.Min(a, b); public static int Clamp(int v, int a, int b) => Math.Clamp(v, a, b); public static float Clamp(float v, float a, float b) => Math.Clamp(v, a, b);
     }
     public static class Debug { public static void Log(object o) => Console.WriteLine("[Log] " + o); public static void LogWarning(object o) => Console.WriteLine("[Warn] " + o); public static void LogError(object o) => Console.WriteLine("[Error] " + o); }
     public static class Time { public static float time, deltaTime = 1/60f, unscaledTime; }

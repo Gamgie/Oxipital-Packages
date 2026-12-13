@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><TreatWarningsAsErrors>false</TreatWarningsAsErrors><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
-  <ItemGroup><Compile Include="../stubs/*.cs" /><Compile Include="../../Runtime/**/*.cs" Exclude="../../Runtime/Scripts/Presets/LiveSnapshot.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../stubs/*.cs" /><Compile Include="../../Runtime/**/*.cs" Exclude="../../Runtime/Scripts/Presets/LiveSnapshot.cs;../../Runtime/Scripts/LivePreview.cs" /></ItemGroup>
 </Project>

@@ -91,6 +91,7 @@ Connect to `ws://<machine>:9020`. Every text message is `{"COMMAND": "...", "DAT
 | `PRESET_MOVE` | `{"name", "to"}` | moves or renames a preset and its thumbnail (`"to": "Act 1/Intro"`); every client gets `PRESET_LIST` |
 | `PRESET_DELETE` | `{"name"}` | deletes the file and its thumbnail, or an empty folder (`"Act 1/"`); every client gets `PRESET_LIST` |
 | `STREAM` | rate in Hz (0 = off) | binary position stream; answered by `STREAM_LAYOUT` |
+| `PREVIEW` | `{"rate": Hz (0 = off, at most 30), "width": px (64 to 1920, default 480)}` or a rate | binary camera preview (below) |
 
 ### Unity to client
 
@@ -144,6 +145,15 @@ Little-endian. Header (16 bytes): `"OXPS"`, uint32 sequence, uint32 item count, 
 (40 bytes): uint16 group (index in `groups`; `0xFFFF` = the main camera), uint16 index in the group, float32 position
 x y z (world), float32 rotation x y z w, float32 scale (lossy x; the camera's vertical field of view), float32 intensity
 (dancer `weight` x `intensity`; 1 for the camera).
+
+## Camera preview
+
+After `PREVIEW`, Unity sends binary messages: `"OXPV"`, uint32 sequence, uint16 width, uint16 height (little-endian),
+then a JPEG of the camera's image (Oxipital Camera's `CameraSpoutManager` output, the projection mode's included, else
+the main camera's target texture). It is the previous frame's image, halved step by step on the GPU, read back
+asynchronously and encoded on a worker thread; a new capture starts only when the last one is done. One capture serves
+every client that asked, at the fastest rate and largest width asked. `LiveServer.previewFlip` turns it upside down if
+the graphics API reads rows the other way.
 
 ## Cost
 

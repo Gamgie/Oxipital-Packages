@@ -46,6 +46,13 @@ namespace Oxipital.Live
         [SerializeField, Tooltip("Capture Transform position / rotation / scale in presets.")]
         bool presetCaptureTransforms = false;
 
+        [Header("Camera preview")]
+        [SerializeField, Tooltip("Flip the console's camera preview upside down (the GPU readback's row order depends on the graphics API).")]
+        bool previewFlip = false;
+        [SerializeField, Tooltip("JPEG quality of the camera preview (1 to 100).")]
+        [Range(1, 100)]
+        int previewQuality = 70;
+
         [Header("Tree")]
         [SerializeField, Tooltip("Object whose children are at \"/\". Empty: the rootObject of the scene's OSCQuery component, so the addresses are Chataigne's; without one, every root object of the scene.")]
         GameObject rootObject;
@@ -72,14 +79,18 @@ namespace Oxipital.Live
         int[] setBy = new int[0];
         int signature;
         float nextStructureCheck, nextRichCheck;
-        bool anyListener, anyStream;
-        uint streamSequence;
+        bool anyListener, anyStream, anyPreview;
+        uint streamSequence, previewSequence;
+        LivePreview preview;
+        float nextPreview;
 
         sealed class ClientState
         {
             public readonly List<string> listens = new List<string>();
             public float streamInterval;   // 0 = not streaming
             public float nextStream;
+            public float previewInterval;  // 0 = no camera preview
+            public int previewWidth;
 
             public bool Listens(string path)
             {
@@ -181,6 +192,8 @@ namespace Oxipital.Live
             server?.Stop();
             server = null;
             player.Stop();
+            preview?.Release();
+            preview = null;
         }
 
         // The rootObject of Unity-OSCQuery's component, read by reflection (no dependency on its package)
@@ -244,6 +257,8 @@ namespace Oxipital.Live
 
             player.Step(tree, Time.deltaTime);
 
+            if (preview != null && preview.TryTake(out byte[] jpeg, out int pw, out int ph)) SendPreview(jpeg, pw, ph);
+
             // NDI sources come and go on the network: looked up every 2 s while a client listens to an NDI field
             if (anyListener && hasNdiField && Time.unscaledTime >= nextNdiScan)
             {
@@ -265,17 +280,19 @@ namespace Oxipital.Live
 
             if (anyListener) DetectAndSendChanges(now);
             if (anyStream) SendStream(now);
+            if (anyPreview) CapturePreview(now);
         }
 
         void UpdateClientFlags()
         {
             server.GetClients(clients);
-            anyListener = anyStream = false;
+            anyListener = anyStream = anyPreview = false;
             foreach (LiveSocketServer.Client c in clients)
             {
                 if (!(c.state is ClientState s)) continue;
                 if (s.listens.Count > 0) anyListener = true;
                 if (s.streamInterval > 0) anyStream = true;
+                if (s.previewInterval > 0) anyPreview = true;
             }
         }
 
@@ -658,6 +675,15 @@ namespace Oxipital.Live
                         BroadcastPresetList();
                         break;
                     }
+                case "PREVIEW":
+                    {
+                        float rate = data is double d ? (float)d : LiveJson.GetFloat(args, "rate", 10);
+                        state.previewInterval = rate > 0 ? 1f / Mathf.Min(rate, 30) : 0;
+                        state.previewWidth = Mathf.Clamp((int)LiveJson.GetFloat(args, "width", 480), 64, 1920);
+                        nextPreview = 0;
+                        UpdateClientFlags();
+                        break;
+                    }
                 case "STREAM":
                     {
                         float rate = data is double d ? (float)d : LiveJson.GetFloat(args, "rate", 30);
@@ -828,6 +854,55 @@ namespace Oxipital.Live
                 w.EndArray();
                 w.EndObject();
             });
+        }
+
+        // ---------------------------------------------------------------- camera preview
+
+        // At the fastest rate and largest width a client asked for; every client that asked gets every image
+        void CapturePreview(float now)
+        {
+            if (now < nextPreview) return;
+            float interval = float.MaxValue;
+            int width = 64;
+            server.GetClients(clients);
+            foreach (LiveSocketServer.Client c in clients)
+            {
+                if (!(c.state is ClientState s) || s.previewInterval <= 0) continue;
+                interval = Mathf.Min(interval, s.previewInterval);
+                width = Mathf.Max(width, s.previewWidth);
+            }
+            if (interval == float.MaxValue) return;
+            nextPreview = Mathf.Max(nextPreview + interval, now);
+            if (preview == null) preview = new LivePreview();
+            preview.flip = previewFlip;
+            preview.quality = previewQuality;
+            preview.Capture(width);
+        }
+
+        /// <summary>Binary message: "OXPV", uint32 sequence, uint16 width, uint16 height, then the JPEG.</summary>
+        void SendPreview(byte[] jpeg, int width, int height)
+        {
+            server.GetClients(clients);
+            LiveBuffer buffer = null;
+            foreach (LiveSocketServer.Client c in clients)
+            {
+                if (!(c.state is ClientState s) || s.previewInterval <= 0) continue;
+                if (buffer == null)
+                {
+                    buffer = LiveBuffer.Rent(12 + jpeg.Length);
+                    buffer.binary = true;
+                    byte[] b = buffer.data;
+                    int o = 0;
+                    b[o++] = (byte)'O'; b[o++] = (byte)'X'; b[o++] = (byte)'P'; b[o++] = (byte)'V';
+                    WriteUInt(b, ref o, ++previewSequence);
+                    b[o++] = (byte)width; b[o++] = (byte)(width >> 8);
+                    b[o++] = (byte)height; b[o++] = (byte)(height >> 8);
+                    Buffer.BlockCopy(jpeg, 0, b, o, jpeg.Length);
+                    buffer.length = o + jpeg.Length;
+                }
+                server.Send(c, buffer);
+            }
+            buffer?.Release();
         }
 
         void SendStream(float now)
