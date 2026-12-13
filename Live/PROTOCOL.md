@@ -23,6 +23,11 @@ siblings with the same name get `_2`, `_3`... appended (Unity-OSCQuery keeps one
   `DoNotExpose` or `NonLive`), as are other types (object references, arrays).
 - Public parameterless `void` methods of non-Unity components: triggers.
 - `Transform` (per object): `position`, `rotation` (Euler degrees), `scale`, all local.
+- A few properties of components whose settings are properties (Unity-OSCQuery exposes every property; Live only
+  these): `Light` (`enabled`, `intensity`, `color`, `useColorTemperature`, `colorTemperature`, `range`, `spotAngle`,
+  `innerSpotAngle`, `shadows`, `shadowStrength`, `bounceIntensity`), `SpoutSender` (`spoutName`, `keepAlpha`),
+  `SpoutReceiver` (`sourceName`), `SyphonServer` (`serverName`, `keepAlpha`), `SyphonClient` (`serverName`,
+  `appName`). The list is `builtInProperties` in `LiveTree.cs`; a property missing from the installed version is skipped.
 - Objects holding a `Dancer` (or subclass) are left out with their children: there are hundreds, and they are in the
   position stream instead (configurable on the LiveServer).
 

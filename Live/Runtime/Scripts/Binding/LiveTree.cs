@@ -238,10 +238,13 @@ namespace Oxipital.Live
             go.GetComponents(components);
             if (settings.exposeTransforms) AddComponent(node, "Transform", go.transform, TransformMembers());
 
-            // components is reused by the recursion: copy the behaviours first
-            var behaviours = new List<MonoBehaviour>();
-            foreach (Component c in components) if (c is MonoBehaviour mb) behaviours.Add(mb);
-            foreach (MonoBehaviour mb in behaviours) AddComponent(node, mb.GetType().Name, mb, MembersOf(mb.GetType()));
+            // components is reused by the recursion: copy them first. Scripts give their public fields (plus the
+            // properties of a few listed ones); other Unity components (Light) only the properties listed for them.
+            var parts = new List<Component>();
+            foreach (Component c in components)
+                if (c is MonoBehaviour || (c != null && builtInProperties.ContainsKey(c.GetType().Name))) parts.Add(c);
+            foreach (Component c in parts)
+                AddComponent(node, c.GetType().Name, c, c is MonoBehaviour ? MembersOf(c.GetType()) : PropertiesOf(c.GetType()));
 
             Transform tr = go.transform;
             for (int i = 0; i < tr.childCount; i++)
@@ -370,6 +373,7 @@ namespace Oxipital.Live
                     list.Add(a);
                 }
             }
+            list.AddRange(PropertiesOf(type));
             foreach (MethodInfo m in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
             {
                 if (m.IsSpecialName || m.IsGenericMethod || m.ReturnType != typeof(void) || m.GetParameters().Length != 0) continue;
@@ -377,6 +381,47 @@ namespace Oxipital.Live
                 list.Add(LiveAccessor.ForMethod(m));
             }
             membersByType[type] = list;
+            return list;
+        }
+
+        /// <summary>Unity and third-party components whose settings are properties, not public fields (OSCQuery exposes
+        /// every property; Live only these): the ones a live show needs. (name, min, max; min == max: no range.)
+        /// A property missing from the installed version is skipped.</summary>
+        static readonly Dictionary<string, (string name, float min, float max)[]> builtInProperties =
+            new Dictionary<string, (string, float, float)[]>
+            {
+                ["Light"] = new[]
+                {
+                    ("enabled", 0f, 0f), ("intensity", 0f, 0f), ("color", 0f, 0f), ("useColorTemperature", 0f, 0f),
+                    ("colorTemperature", 1500f, 20000f), ("range", 0f, 0f), ("spotAngle", 1f, 179f),
+                    ("innerSpotAngle", 0f, 179f), ("shadows", 0f, 0f), ("shadowStrength", 0f, 1f),
+                    ("bounceIntensity", 0f, 0f),
+                },
+                ["SpoutSender"] = new[] { ("spoutName", 0f, 0f), ("keepAlpha", 0f, 0f) },
+                ["SpoutReceiver"] = new[] { ("sourceName", 0f, 0f) },
+                ["SyphonServer"] = new[] { ("serverName", 0f, 0f), ("keepAlpha", 0f, 0f) },
+                ["SyphonClient"] = new[] { ("serverName", 0f, 0f), ("appName", 0f, 0f) },
+            };
+
+        static readonly Dictionary<Type, List<LiveAccessor>> propertiesByType = new Dictionary<Type, List<LiveAccessor>>();
+
+        static List<LiveAccessor> PropertiesOf(Type type)
+        {
+            if (propertiesByType.TryGetValue(type, out List<LiveAccessor> list)) return list;
+            list = new List<LiveAccessor>();
+            if (builtInProperties.TryGetValue(type.Name, out var names))
+            {
+                foreach ((string name, float min, float max) in names)
+                {
+                    PropertyInfo p = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+                    if (p == null || !p.CanRead || p.GetIndexParameters().Length != 0 || HasDoNotExpose(p)) continue;
+                    LiveAccessor a = LiveAccessor.ForProperty(p, name, false);
+                    if (a == null) continue;
+                    if (min != max) { a.hasRange = true; a.min = min; a.max = max; }
+                    list.Add(a);
+                }
+            }
+            propertiesByType[type] = list;
             return list;
         }
 

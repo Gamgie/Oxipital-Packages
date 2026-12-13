@@ -60,6 +60,9 @@ public class CameraController : MonoBehaviour {
     [Header("Xwing")] public bool showXwing;
 }
 namespace Klak.Ndi { public static class NdiFinder { public static System.Collections.Generic.IEnumerable<string> sourceNames => new[] { "STUDIO (MapGyver)", "PC (OBS)" }; } }
+public class Light : Behaviour { public float intensity { get; set; } = 3; public Color color { get; set; } = Color.white; public float colorTemperature { get; set; } = 6500; public LightShadowsFake shadows { get; set; } }
+public enum LightShadowsFake { None, Hard, Soft }
+public class SpoutSender : MonoBehaviour { public string spoutName { get; set; } = "Oxipital Spout"; public bool keepAlpha { get; set; } }
 public class VideoInput : MonoBehaviour { public enum VideoSource { Spout, Ndi } [Header("Video Input")] public VideoSource source; [Oxipital.NdiSourceName] public string ndiName = ""; }
 public class CameraMovement : MonoBehaviour { public CameraController.CameraMovementType type; }
 public class OrbitalMovement : CameraMovement { public float rotateYSpeed; public float rotateXSpeed; public Vector3 positionTarget; }
@@ -80,17 +83,20 @@ public class CameraProjection : MonoBehaviour {
 
 static class Program {
     static void Main() {
+        var rootSceneHolder = new GameObject("Lights");
         var ballet = new GameObject("Ballet"); var orbs = new GameObject("Orb Groups"); orbs.transform.SetParent(ballet.transform);
         var mgr = orbs.AddComponent<OrbManager>(); mgr.Tick();
         var forces = new GameObject("Force Groups"); forces.transform.SetParent(ballet.transform); var fmgr = forces.AddComponent<StandardForceManager>();
         var cams = new GameObject("Cameras"); var cc = new GameObject("Camera Controller"); cc.transform.SetParent(cams.transform); cc.AddComponent<CameraController>();
         var spoutIn = new GameObject("Unity Spout Oxipital"); spoutIn.transform.SetParent(cams.transform); spoutIn.AddComponent<VideoInput>();
+        var sun = new GameObject("Directional Light"); sun.transform.SetParent(rootSceneHolder.transform); sun.AddComponent<Light>();
+        var sender = new GameObject("Spout Out"); sender.transform.SetParent(cams.transform); sender.AddComponent<SpoutSender>();
         var mainCam = new GameObject("Main Camera"); mainCam.transform.SetParent(cams.transform); mainCam.AddComponent<CameraProjection>();
         foreach (var (n, t) in new[] { ("Orbital Camera target", typeof(OrbitalMovement)), ("Spaceship Camera target", typeof(SpaceshipMovement)), ("Sensor Camera target", typeof(SensorMovement)), ("Manual Camera target", typeof(ManualMovement)) }) {
             var o = new GameObject(n); o.transform.SetParent(cams.transform); ((CameraMovement)o.AddComponent(t)).type = t == typeof(OrbitalMovement) ? CameraController.CameraMovementType.Orbital : t == typeof(SpaceshipMovement) ? CameraController.CameraMovementType.Spaceship : t == typeof(SensorMovement) ? CameraController.CameraMovementType.Sensor : CameraController.CameraMovementType.Manual;
         }
         var live = new GameObject("Oxipital Live"); var server = live.AddComponent<LiveServer>();
-        var rootScene = new GameObject("Root Scene"); ballet.transform.SetParent(rootScene.transform); cams.transform.SetParent(rootScene.transform);
+        var rootScene = new GameObject("Root Scene"); ballet.transform.SetParent(rootScene.transform); cams.transform.SetParent(rootScene.transform); rootSceneHolder.transform.SetParent(rootScene.transform);
         var oscq = new GameObject("OSCQuery"); var fakeOscq = oscq.AddComponent<Fake.OSCQuery>();
         SceneManager.Roots.AddRange(new[] { rootScene, oscq, live });
         // In Unity, OnEnable of the first scene runs before the scene is loaded: the OSCQuery root is found in Start

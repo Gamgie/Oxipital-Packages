@@ -455,7 +455,8 @@ protocol is in `Live/PROTOCOL.md` (keep it in sync). It runs next to Unity-OSCQu
 - `LiveTree` builds the address tree like OSCQuery (`/Object/Child/ComponentShortName/field`, from `OSCQuery.rootObject`
   found by reflection in `Start` and on every scene load/unload, since `OnEnable` of the first scene runs before that scene is loaded; names sanitised the same way: spaces to `_`, no parentheses; public fields of
   supported types without `DoNotExpose`, public parameterless methods of non-Unity components as triggers, plus
-  each object's Transform). Objects with a `Dancer` are left out and go into the binary position stream instead.
+  each object's Transform, plus the properties listed in `LiveTree.builtInProperties` for components whose settings are
+  properties: `Light` intensity / colour / temperature..., Spout and Syphon names). Objects with a `Dancer` are left out and go into the binary position stream instead.
   Structure changes are found by a hash of instance IDs and component counts every 0.25 s (no names: reading them
   allocates), then the tree is rebuilt and `PATH_ADDED` / `PATH_REMOVED` sent.
 - `LiveAccessor` compiles one getter / setter per member (Expression trees, like `InBufferLayout`; reflection
