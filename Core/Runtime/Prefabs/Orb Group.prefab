@@ -52,6 +52,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   count: 1
+  countTransition: 2
   itemPrefab: {fileID: 2571879226783642111, guid: 6c3335afc3105d24f8438dadb7190311, type: 3}
   patternSize: 0
   patternSizeSpread: 0

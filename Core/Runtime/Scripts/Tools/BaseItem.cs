@@ -21,6 +21,13 @@ namespace Oxipital
             }
         }
 
+        /// <summary>Removes this item from the manager that spawned it (any item, not only the last one); the console's ×.</summary>
+        public void Remove()
+        {
+            IItemRemover manager = transform.parent != null ? transform.parent.GetComponentInParent<IItemRemover>() : null;
+            if (manager == null || !manager.RemoveItem(this)) kill(.1f);
+        }
+
         virtual public void kill(float time = 0)
         {
             if (time == 0)

@@ -68,7 +68,9 @@ Most runtime-spawned, live-tunable objects follow a manager/item pair:
   controller. `count` stays a float (Chataigne ramps it) but is marked `[WholeNumber]` (`Tools/WholeNumberAttribute.cs`):
   Live reports it as an int, so Golden Oxipital sets whole numbers. `countTransition` (s, 0 = at once, branch
   GoldenOxipital) eases the count one item every `countTransition` seconds (`EasedCount`, what `activeCount` uses); the
-  fractional count fades the last dancer as before. Subclasses override `addItem`, `killLastItem`, `getKillTime` for custom spawn/despawn behavior.
+  fractional count fades the last dancer as before. Group prefabs set `countTransition` 2 (Member Fade). Any item can be removed, not only the
+  last: `BaseItem.Remove()` (the console's ×) asks the parent `IItemRemover` (`BaseManager.RemoveItem`), which lowers `count`
+  by one; `addItem` names the new item with the first free number. Subclasses override `addItem`, `killLastItem`, `getKillTime` for custom spawn/despawn behavior.
 
 This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics force fields
 (`StandardForceManager : BaseManager<StandardForceGroup>`), and dancers (`DancerGroup<T> : BaseManager<T>`).
@@ -203,6 +205,9 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
   (`amplitude` in group local units, `frequency`, `axes`, `seed`), added after the patternSize scaling, on its own
   clock (moves even when the patterns stand still). Keep it after the other patterns.
   Everything that moves a dancer is a pattern; groups only add looks (light, particles, force).
+- `dancerLookAtMode` stays a float (Chataigne) marked `[Choices("No LookAt", "LookAt Local", "LookAt World")]`
+  (`Tools/ChoicesAttribute.cs`): Live reports it as an enum. `ResetPattern()` glides the members back over
+  `resetTransition` (1 s, smoothstep from where they were, applied before `followMaster`).
 - Master / slave: every `DancerGroup` has `targetMasterBallet` (the name of another group, `None` = free; the
   Inspector shows a dropdown of the groups of the open scenes, plus the names the managers will give in Play mode,
   `Force Group 1`...; `BalletNameDrawer` searches the scenes only on a hierarchy change or once a second, since

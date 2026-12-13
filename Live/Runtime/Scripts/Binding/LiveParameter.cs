@@ -134,7 +134,18 @@ namespace Oxipital.Live
             // A float marked [WholeNumber] (Oxipital Core, e.g. BaseManager.count) is shown and set as an int; it stays a float
             if (type == typeof(float))
                 foreach (object attribute in member.GetCustomAttributes(true))
-                    if (attribute.GetType().Name == "WholeNumberAttribute") a.kind = LiveKind.Int;
+                {
+                    string attributeName = attribute.GetType().Name;
+                    if (attributeName == "WholeNumberAttribute") a.kind = LiveKind.Int;
+                    // [Choices("A", "B"...)] (Oxipital Core): a float the console shows as a list, value = index
+                    else if (attributeName == "ChoicesAttribute" && attribute.GetType().GetField("names")?.GetValue(attribute) is string[] names)
+                    {
+                        a.kind = LiveKind.Enum;
+                        a.enumNames = names;
+                        a.enumValues = new int[names.Length];
+                        for (int i = 0; i < names.Length; i++) a.enumValues[i] = i;
+                    }
+                }
             if (type.IsEnum)
             {
                 a.enumNames = Enum.GetNames(type);
@@ -291,7 +302,7 @@ namespace Oxipital.Live
                 case LiveKind.Float: return type == typeof(double) ? (object)(double)a[i] : a[i];
                 case LiveKind.Int: return type == typeof(int) ? (object)Mathf.RoundToInt(a[i]) : (float)Mathf.RoundToInt(a[i]);
                 case LiveKind.Bool: return a[i] >= 0.5f;
-                case LiveKind.Enum: return Enum.ToObject(type, Mathf.RoundToInt(a[i]));
+                case LiveKind.Enum: return type.IsEnum ? Enum.ToObject(type, Mathf.RoundToInt(a[i])) : (object)(float)Mathf.RoundToInt(a[i]);
                 case LiveKind.Vector2: return new Vector2(a[i], a[i + 1]);
                 case LiveKind.Vector3: return new Vector3(a[i], a[i + 1], a[i + 2]);
                 case LiveKind.Vector4: return new Vector4(a[i], a[i + 1], a[i + 2], a[i + 3]);

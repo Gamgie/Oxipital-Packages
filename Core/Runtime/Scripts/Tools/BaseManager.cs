@@ -7,7 +7,13 @@ using UnityEngine;
 
 namespace Oxipital
 {
-    public class BaseManager<T> : BaseItem where T : BaseItem
+    /// <summary>A manager that can remove one of its items (not only the last one).</summary>
+    public interface IItemRemover
+    {
+        bool RemoveItem(BaseItem item);
+    }
+
+    public class BaseManager<T> : BaseItem, IItemRemover where T : BaseItem
     {
         [Range(0,16)]
         [WholeNumber]
@@ -55,11 +61,31 @@ namespace Oxipital
         virtual protected T addItem()
         {
             GameObject item = Instantiate(itemPrefab, transform);
-            item.gameObject.name = itemName+" "+ (items.Count + 1);
+            // The first free number: after a removal in the middle, "Force Group 2" can be free while 3 exists
+            int number = items.Count + 1;
+            for (int n = 1; n <= items.Count; n++)
+            {
+                bool used = false;
+                foreach (T other in items) if (other != null && other.gameObject.name == itemName + " " + n) { used = true; break; }
+                if (!used) { number = n; break; }
+            }
+            item.gameObject.name = itemName + " " + number;
             T result = item.GetComponent<T>();
             items.Add(result);
             return result;
 
+        }
+
+        /// <summary>Removes this item (fading out like the last one would) and lowers count by one, so the others stay.</summary>
+        public bool RemoveItem(BaseItem item)
+        {
+            int index = items.IndexOf(item as T);
+            if (index < 0) return false;
+            items.RemoveAt(index);
+            item.kill(getKillTime());
+            count = Mathf.Max(0, count - 1);
+            if (easedCount >= 0) easedCount = Mathf.Max(0, easedCount - 1);
+            return true;
         }
 
         void removeLastItem()

@@ -6,6 +6,7 @@ namespace Oxipital {
     public class BalletNameAttribute : System.Attribute { }
     public class NdiSourceNameAttribute : System.Attribute { }
     public class WholeNumberAttribute : System.Attribute { }
+    public class ChoicesAttribute : System.Attribute { public readonly string[] names; public ChoicesAttribute(params string[] names) { this.names = names; } }
     public static class DancerGroups { public static readonly List<FakeOrbGroup> All = new List<FakeOrbGroup>(); }
 }
 public class DancePattern : MonoBehaviour { public enum BlendMode { Add, Multiply, Replace } public BlendMode blendMode; [Range(0, 1)] public float weight = 1; [Range(0, 1)] public float speedWeight = 1; }
@@ -17,6 +18,7 @@ public class FakeOrbGroup : MonoBehaviour {
     public float countTransition = 0;
     [Header("Patterns")] [Range(0, 10)] public float patternSize = 1;
     [Header("Dancer")] [Range(0, 10)] public float dancerSize = 1; [Range(0, 1)] public float dancerIntensity = 1;
+    public Vector3 dancerLookAt = new Vector3(0, 1, 0); [Range(0, 2)] [Oxipital.Choices("No LookAt", "LookAt Local", "LookAt World")] public float dancerLookAtMode = 0;
     [Header("Master")]
     [Oxipital.BalletName] public string targetMasterBallet = "None";
     public float masterBalletTransition = 2;
@@ -37,6 +39,8 @@ public class FakeOrbGroup : MonoBehaviour {
     [global::OSCQuery.DoNotExpose] public float hidden;
     public float totalParticles; // moved by "Unity"
     public void ResetGroup() { life = 1; }
+    [global::OSCQuery.DoNotExpose] public OrbManager owner;
+    public void Remove() { var m = owner; m.items.Remove(gameObject); m.count = Mathf.Max(0, m.count - 1); Oxipital.DancerGroups.All.Remove(this); UnityEngine.Object.Destroy(gameObject); }
 }
 public class StandardForceGroup : MonoBehaviour {
     public enum ForceType { Standard, Radial, Axial, Linear, Orthoradial, Curl, Perlin, Orthoaxial, Spiral }
@@ -44,12 +48,14 @@ public class StandardForceGroup : MonoBehaviour {
     [Range(0, 1)] public float forceFactorInside = 1;
     [Header("Radial")] [Range(0, 1)] public float radialIntensity;
     [Header("Axial")] [Range(0, 1)] public float axialIntensity;
+    [global::OSCQuery.DoNotExpose] public StandardForceManager owner;
+    public void Remove() { var m = owner; m.items.Remove(gameObject); m.count = Mathf.Max(0, m.count - 1); UnityEngine.Object.Destroy(gameObject); }
 }
 public class StandardForceManager : MonoBehaviour {
     [Range(0, 16)] public float count = 0;
     public List<GameObject> items = new List<GameObject>();
     public void Tick() {
-        while ((int)Math.Ceiling(count) > items.Count) { var g = new GameObject("Force Group " + (items.Count + 1)); g.transform.SetParent(transform); g.AddComponent<StandardForceGroup>(); items.Add(g); }
+        while ((int)Math.Ceiling(count) > items.Count) { var g = new GameObject("Force Group " + (items.Count + 1)); g.transform.SetParent(transform); g.AddComponent<StandardForceGroup>().owner = this; items.Add(g); }
         while ((int)Math.Ceiling(count) < items.Count) { UnityEngine.Object.Destroy(items[items.Count - 1]); items.RemoveAt(items.Count - 1); }
     }
 }
@@ -58,7 +64,7 @@ public class OrbManager : MonoBehaviour {
     public List<GameObject> items = new List<GameObject>();
     public void Tick() {
         while (Mathf.RoundToInt((float)Math.Ceiling(count)) > items.Count) {
-            var g = new GameObject("Orb Group " + (items.Count + 1)); g.transform.SetParent(transform); Oxipital.DancerGroups.All.Add(g.AddComponent<FakeOrbGroup>());
+            var g = new GameObject("Orb Group " + (items.Count + 1)); g.transform.SetParent(transform); var og = g.AddComponent<FakeOrbGroup>(); og.owner = this; Oxipital.DancerGroups.All.Add(og);
             g.AddComponent<CircleDancePattern>(); g.AddComponent<LineDancePattern>().weight = 0; g.AddComponent<NoiseDancePattern>().weight = 0;
             for (int i = 0; i < 3; i++) { var d = new GameObject("Dancer"); d.transform.SetParent(g.transform); d.AddComponent<Dancer>(); }
             items.Add(g);

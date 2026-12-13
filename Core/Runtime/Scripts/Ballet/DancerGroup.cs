@@ -39,6 +39,11 @@ namespace Oxipital
 
 		[Range(0, 1)]
 		public float patternTimeOffset = 0; // offset phase
+		[Tooltip("Seconds for the members to glide back to their start when the pattern is reset (0 = at once).")]
+		[Min(0)]
+		public float resetTransition = 1;
+		readonly List<Vector3> resetFrom = new List<Vector3>();
+		float resetStart = -1;
 
 		[Header("Dancer")]
 		[Range(0, 10)]
@@ -56,7 +61,9 @@ namespace Oxipital
 		public Vector3 dancerRotation = Vector3.zero;
 		public Vector3 dancerLookAt = Vector3.up;
 		[Range(0, 2)]
-		public float dancerLookAtMode = 0; // 0 = local, 1 = group, 2 = global
+		[Choices("No LookAt", "LookAt Local", "LookAt World")]
+		[Tooltip("0 = no look-at (the group's rotation), 1 = the members face dancerLookAt in the group's space, 2 = in world space. Values between blend.")]
+		public float dancerLookAtMode = 0; // 0 = none, 1 = local (group), 2 = world
 
 		List<DancePattern> patterns;
 
@@ -219,6 +226,19 @@ namespace Oxipital
 			foreach (var p in patterns)
 			{
 				if (p.AfterSize) p.updatePattern(this);
+			}
+
+			// After a reset, from where the members were to their new places (smoothstep over resetTransition)
+			if (resetStart >= 0)
+			{
+				float k = resetTransition > 0 ? (Time.time - resetStart) / resetTransition : 1;
+				if (k >= 1) resetStart = -1;
+				else
+				{
+					float w = k * k * (3 - 2 * k);
+					for (int i = 0; i < items.Count && i < resetFrom.Count; i++)
+						if (items[i] != null) items[i].transform.localPosition = Vector3.Lerp(resetFrom[i], items[i].transform.localPosition, w);
+				}
 			}
 
 			followMaster(Time.deltaTime);
@@ -399,6 +419,13 @@ namespace Oxipital
 
 		public void ResetPattern()
 		{
+			// The members glide back to their start over resetTransition instead of jumping
+			if (resetTransition > 0 && items != null)
+			{
+				resetFrom.Clear();
+				for (int i = 0; i < items.Count; i++) resetFrom.Add(items[i] != null ? items[i].transform.localPosition : Vector3.zero);
+				resetStart = Time.time;
+			}
 			patternTime = 0;
 
             for (int i = 0; i < items.Count; i++)
