@@ -46,7 +46,8 @@ namespace UnityEngine
     public class Gradient { public GradientMode mode; public GradientColorKey[] colorKeys = { new GradientColorKey(Color.white, 0) }; public GradientAlphaKey[] alphaKeys = { new GradientAlphaKey(1, 0) };
         public void SetKeys(GradientColorKey[] c, GradientAlphaKey[] a) { colorKeys = c; alphaKeys = a; } }
     public enum WrapMode { Once = 1, Loop = 2, PingPong = 4, Default = 0, ClampForever = 8 }
-    public struct Keyframe { public float time, value, inTangent, outTangent; public Keyframe(float t, float v, float i, float o) { time = t; value = v; inTangent = i; outTangent = o; } }
+    public enum WeightedMode { None = 0, In = 1, Out = 2, Both = 3 }
+    public struct Keyframe { public float time, value, inTangent, outTangent, inWeight, outWeight; public WeightedMode weightedMode; public Keyframe(float t, float v, float i, float o) { time = t; value = v; inTangent = i; outTangent = o; inWeight = outWeight = 1 / 3f; weightedMode = WeightedMode.None; } }
     public class AnimationCurve { public Keyframe[] keys; public WrapMode preWrapMode, postWrapMode; public AnimationCurve(params Keyframe[] k) { keys = k; } }
     public static class Mathf {
         public static int RoundToInt(float f) => (int)Math.Round(f, MidpointRounding.ToEven); public static float Round(float f) => (float)Math.Round(f);

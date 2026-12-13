@@ -58,7 +58,7 @@ A node: `FULL_PATH`, and `CONTENTS` for a container or, for a parameter:
 | color | `[r, g, b, a]`, linear, HDR (above 1) allowed |
 | string | a string |
 | gradient | `{"mode": 0, "colors": [[t, r, g, b], ...], "alphas": [[t, a], ...]}` |
-| curve | `{"keys": [[time, value, inTangent, outTangent], ...], "pre": wrapMode, "post": wrapMode}` |
+| curve | `{"keys": [[time, value, inTangent, outTangent], ...], "pre": wrapMode, "post": wrapMode}`; a weighted key adds `inWeight, outWeight, weightedMode` (Unity's `WeightedMode`: 1 In, 2 Out, 3 Both); an infinite tangent (stepped key) is the string `"Infinity"` or `"-Infinity"` |
 
 Numbers have at most 6 decimals.
 

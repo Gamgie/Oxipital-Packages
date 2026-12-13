@@ -18,6 +18,7 @@ public class FakeOrbGroup : MonoBehaviour {
     public Vector3 emitterScale = Vector3.one;
     public string textureName = "";
     public Gradient colorOverLife = new Gradient();
+    public AnimationCurve sizeOverLife = new AnimationCurve(new Keyframe(0, 0, 0, 2), new Keyframe(0.5f, 1, 0, 0), new Keyframe(1, 0, -2, 0));
     public int maxInfiniteParticles = 100000;
     [global::OSCQuery.DoNotExpose] public float hidden;
     public float totalParticles; // moved by "Unity"

@@ -10,7 +10,8 @@ namespace Oxipital.Live
     /// - Vector2/3/4, Color: an array of numbers (Color r, g, b, a, linear, HDR allowed)
     /// - String: a string
     /// - Gradient: {"mode": 0, "colors": [[t, r, g, b], ...], "alphas": [[t, a], ...]}
-    /// - AnimationCurve: {"keys": [[time, value, inTangent, outTangent], ...], "pre": wrap, "post": wrap}
+    /// - AnimationCurve: {"keys": [[time, value, inTangent, outTangent(, inWeight, outWeight, weightedMode)], ...], "pre": wrap,
+    ///   "post": wrap}: the weights only on a weighted key, an infinite tangent (stepped key) as "Infinity" / "-Infinity"
     /// </summary>
     public static class LiveValueCodec
     {
@@ -71,12 +72,33 @@ namespace Oxipital.Live
             w.BeginArray();
             foreach (Keyframe k in c.keys)
             {
-                w.BeginArray(); w.Value(k.time); w.Value(k.value); w.Value(k.inTangent); w.Value(k.outTangent); w.EndArray();
+                w.BeginArray(); w.Value(k.time); w.Value(k.value); Tangent(w, k.inTangent); Tangent(w, k.outTangent);
+                if (k.weightedMode != WeightedMode.None)
+                {
+                    w.Value(k.inWeight); w.Value(k.outWeight); w.Value((int)k.weightedMode);
+                }
+                w.EndArray();
             }
             w.EndArray();
             w.Key("pre"); w.Value((int)c.preWrapMode);
             w.Key("post"); w.Value((int)c.postWrapMode);
             w.EndObject();
+        }
+
+        /// <summary>A stepped key has an infinite tangent: JSON has no infinity, so it is the string "Infinity".</summary>
+        static void Tangent(LiveJsonWriter w, float t)
+        {
+            if (float.IsPositiveInfinity(t)) w.Value("Infinity");
+            else if (float.IsNegativeInfinity(t)) w.Value("-Infinity");
+            else w.Value(t);
+        }
+
+        static float T(List<object> l, int i)
+        {
+            if (i >= l.Count) return 0;
+            if (l[i] is double d) return (float)d;
+            if (l[i] is string s) return s.StartsWith("-") ? float.NegativeInfinity : s.StartsWith("Inf") || s.StartsWith("inf") ? float.PositiveInfinity : 0;
+            return 0;
         }
 
         /// <summary>Reads a parsed JSON value into floats. Missing components keep what values already holds.</summary>
@@ -146,7 +168,17 @@ namespace Oxipital.Live
             var keys = new List<Keyframe>();
             if (o.TryGetValue("keys", out object k) && k is List<object> kl)
                 foreach (object key in kl)
-                    if (key is List<object> l) keys.Add(new Keyframe(F(l, 0), F(l, 1), F(l, 2), F(l, 3)));
+                    if (key is List<object> l)
+                    {
+                        var kf = new Keyframe(F(l, 0), F(l, 1), T(l, 2), T(l, 3));
+                        if (l.Count >= 7)
+                        {
+                            kf.inWeight = F(l, 4, 1 / 3f);
+                            kf.outWeight = F(l, 5, 1 / 3f);
+                            kf.weightedMode = (WeightedMode)(int)F(l, 6);
+                        }
+                        keys.Add(kf);
+                    }
             var curve = new AnimationCurve(keys.ToArray());
             curve.preWrapMode = (WrapMode)(int)LiveJson.GetFloat(o, "pre", (float)WrapMode.ClampForever);
             curve.postWrapMode = (WrapMode)(int)LiveJson.GetFloat(o, "post", (float)WrapMode.ClampForever);
