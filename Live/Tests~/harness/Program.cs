@@ -5,6 +5,7 @@ public class Dancer : MonoBehaviour { public float weight = 1, intensity = 0.5f,
 namespace Oxipital {
     public class BalletNameAttribute : System.Attribute { }
     public class NdiSourceNameAttribute : System.Attribute { }
+    public class WholeNumberAttribute : System.Attribute { }
     public static class DancerGroups { public static readonly List<FakeOrbGroup> All = new List<FakeOrbGroup>(); }
 }
 public class DancePattern : MonoBehaviour { public enum BlendMode { Add, Multiply, Replace } public BlendMode blendMode; [Range(0, 1)] public float weight = 1; [Range(0, 1)] public float speedWeight = 1; }
@@ -12,7 +13,8 @@ public class CircleDancePattern : DancePattern { }
 public class LineDancePattern : DancePattern { [Range(0, 1)] public float oscilatingSize = 1; public Vector3 lineAxis = new Vector3(1, 0, 0); }
 public class NoiseDancePattern : DancePattern { [Range(0, 20)] public float amplitude = 1; public int seed; }
 public class FakeOrbGroup : MonoBehaviour {
-    [Range(0, 16)] public float count = 3;
+    [Range(0, 16)] [Oxipital.WholeNumber] public float count = 3;
+    public float countTransition = 0;
     [Header("Patterns")] [Range(0, 10)] public float patternSize = 1;
     [Header("Dancer")] [Range(0, 10)] public float dancerSize = 1; [Range(0, 1)] public float dancerIntensity = 1;
     [Header("Master")]

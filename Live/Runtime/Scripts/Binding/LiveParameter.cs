@@ -131,6 +131,10 @@ namespace Oxipital.Live
                     if (attributeName == "BalletNameAttribute") a.optionsList = "balletNames";
                     else if (attributeName == "NdiSourceNameAttribute") a.optionsList = "ndiSources";
                 }
+            // A float marked [WholeNumber] (Oxipital Core, e.g. BaseManager.count) is shown and set as an int; it stays a float
+            if (type == typeof(float))
+                foreach (object attribute in member.GetCustomAttributes(true))
+                    if (attribute.GetType().Name == "WholeNumberAttribute") a.kind = LiveKind.Int;
             if (type.IsEnum)
             {
                 a.enumNames = Enum.GetNames(type);
@@ -217,7 +221,7 @@ namespace Oxipital.Live
                     newValue = type == typeof(float) ? Elem(0) : Expression.Convert(Elem(0), type);
                     break;
                 case LiveKind.Int:
-                    newValue = Expression.Call(round, Elem(0));
+                    newValue = type == typeof(int) ? (Expression)Expression.Call(round, Elem(0)) : Expression.Convert(Expression.Call(round, Elem(0)), type);
                     break;
                 case LiveKind.Bool:
                     newValue = Expression.GreaterThanOrEqual(Elem(0), Expression.Constant(0.5f));
@@ -285,7 +289,7 @@ namespace Oxipital.Live
             switch (kind)
             {
                 case LiveKind.Float: return type == typeof(double) ? (object)(double)a[i] : a[i];
-                case LiveKind.Int: return Mathf.RoundToInt(a[i]);
+                case LiveKind.Int: return type == typeof(int) ? (object)Mathf.RoundToInt(a[i]) : (float)Mathf.RoundToInt(a[i]);
                 case LiveKind.Bool: return a[i] >= 0.5f;
                 case LiveKind.Enum: return Enum.ToObject(type, Mathf.RoundToInt(a[i]));
                 case LiveKind.Vector2: return new Vector2(a[i], a[i + 1]);

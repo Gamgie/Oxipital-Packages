@@ -314,11 +314,11 @@ namespace Oxipital
 		{
 			get
 			{
-				if (masterWeight <= 0 || countAsked || (master as UnityEngine.Object) == null) return count;
+				if (masterWeight <= 0 || countAsked || (master as UnityEngine.Object) == null) return EasedCount;
 				countAsked = true;      // two groups following each other: no endless loop
 				// Ramped with the transition: dancers appear (or leave) one by one, fading as the count does
 				float w = masterWeight * masterWeight * (3 - 2 * masterWeight);
-				float c = Mathf.Lerp(count, master.Count, w);
+				float c = Mathf.Lerp(EasedCount, master.Count, w);
 				countAsked = false;
 				return c;
 			}

@@ -45,7 +45,7 @@ A node: `FULL_PATH`, and `CONTENTS` for a container or, for a parameter:
 | Key | Content |
 |---|---|
 | `TYPE` | OSC type tag: `f`, `i` (int, enum), `T` (bool), `ff` / `fff` / `ffff` (vectors, color), `s` (string, gradient, curve), `N` (trigger) |
-| `OXI_KIND` | `float`, `int`, `bool`, `enum`, `vector2`, `vector3`, `vector4`, `color`, `string`, `gradient`, `curve`, `trigger`; containers of a component have `"OXI_KIND": "component"` |
+| `OXI_KIND` | `float`, `int`, `bool`, `enum`, `vector2`, `vector3`, `vector4`, `color`, `string`, `gradient`, `curve`, `trigger`; containers of a component have `"OXI_KIND": "component"`; a float field marked `[WholeNumber]` (`count`) is reported as `int` (`TYPE` `i`) and written rounded |
 | `ACCESS` | 1 read-only, 2 trigger, 3 read-write |
 | `VALUE` | `[value]` (one element, in the JSON value form below) |
 | `RANGE` | `[{"MIN": 0, "MAX": 1}]` from `[Range]` (one per component); enums `[{"VALS": [0, 1, ...]}]` |
