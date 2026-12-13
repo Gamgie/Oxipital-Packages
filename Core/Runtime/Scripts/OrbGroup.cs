@@ -697,7 +697,8 @@ namespace Oxipital
                 // Missing slots are reported once per orb group instead of every frame
                 if (!vfx.HasGraphicsBuffer(ids.buffer))
                 {
-                    if (missingForceBuffers.Add(b.Key)) Debug.LogWarning(b.Key + " not found in VFX");
+                    if (missingForceBuffers.Add(b.Key))
+                        Debug.LogWarning(b.Key + " not found in VFX: " + vfx.visualEffectAsset?.name + " has no slot for it (OrbVFX has 4), so this force group has no effect on " + name);
                     continue;
                 }
 
