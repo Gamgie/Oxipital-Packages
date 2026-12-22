@@ -135,6 +135,31 @@ This pattern is reused for orbs (`OrbManager : BaseManager<OrbGroup>`), physics 
       LitMesh grains: icosphere about 200 ms, octahedron 33 ms with 5 shadowed point lights, 17 ms without them: a
       point light with shadows renders 6 faces, each drawing every grain again. A new render type goes at the END of
     the enum (Unity serializes the index; the Chataigne module lists the values).
+  - **Render transition** (1.8.1, `OrbGroup.renderTransition`, seconds, 0 = instant; `renderTransitionMode`): the
+    render type is a per-particle custom attribute `renderType` (float), no longer read from the buffer by the
+    outputs. CustomHLSL "Render Type (spawn)" at the top of Initialize and "Render Type (living)" at the top of
+    Update (`Shaders/RenderTransition.hlsl`) set it from slots 24 (new type), 45 `renderTypePrevious`, 46
+    `renderProgress` (0 to 1 over `renderTransition`, run by `updateRenderTransition()`) and 47 `renderLiving`
+    (hidden, DoNotExpose). Each particle draws a fixed random threshold from its particleId and takes the new type
+    once the progress passes it. **Spawn** (default): only particles born during the transition take the new type,
+    in proportion to the progress, so the swap spreads over one particle life after the end of the transition at
+    the latest (each grain keeps the look it was born with). **Living**: living particles switch too, over the
+    duration. Infinite life always uses Living (its particles never die). A change during a transition starts a new
+    one from the type that was the target. Both outputs (`OxipitalOutputQuadUnlit`, `OxipitalOutputMesh`) compare the
+    "Render Type Index" with the `renderType` attribute; `KillDarkParticles` reads it too. Next free `InBuffer`
+    index: 48.
+  - **Quality** (1.8.1, `OrbGroup.quality`: Good / Best / Ultra = 2 / 4 / 6 M particles): VFX Graph allocates its
+    particle buffers for the whole capacity whether or not they are used (measured: 731 / 899 / 1067 MB of graphics
+    memory for the three, ~84 MB per extra million, no frame-time cost at equal alive count), and capacity is fixed
+    per asset, so there is one asset per quality: `OrbVFX.vfx` (Good, the master) and `OrbVFX_Best.vfx` /
+    `OrbVFX_Ultra.vfx`, **generated copies: never edit them**. Edit `OrbVFX.vfx` and the VFX blocks; when the
+    package is local or embedded, `Core/Editor/OrbVFXVariants.cs` rewrites the copies on every import of the master
+    (only the `capacity:` line differs; menu Oxipital > Generate OrbVFX Quality Variants). Logic belongs in blocks and
+    HLSL files, which all three share. `applyQuality()` swaps `vfx.visualEffectAsset` (only if it is one of the
+    hidden `qualityAssets`, set in the Orb Group prefab, so a group with a custom asset is left alone) and resends
+    what the effect lost (gradients, texture, mesh, force buffers); switching restarts the group's particles.
+    `maxInfiniteParticles` is per quality step: the infinite-life target is intensity x maxInfiniteParticles x
+    (quality + 1).
   - **Infinite life mode** (`OrbGroup.infiniteLife`, `Core/Runtime/VFX/Shaders/InfiniteLifeInit.hlsl` /
     `InfiniteLifeUpdate.hlsl`): particles never die and the dancer intensity sets the particle count
     (`intensity × maxInfiniteParticles`) instead of the spawn rate. The rate spawner is stopped

@@ -273,6 +273,35 @@ namespace Oxipital
         [InBuffer(24)]
         public RenderType renderType = RenderType.UnlitAdditive;
 
+        public enum RenderTransitionMode { Spawn, Living }
+
+        [Tooltip("Seconds to go from one render type to the next when renderType changes (0 = every particle switches at once). Each particle keeps its own render type (VFX attribute renderType).")]
+        [Range(0, 60)]
+        public float renderTransition = 0;
+
+        [Tooltip("Spawn: particles born during the transition take the new type more and more often, and each keeps its type until it dies (the old look is gone one particle life after the transition). Living: the particles already alive switch too, each at its own moment of the transition. Infinite life always uses Living (its particles never die).")]
+        public RenderTransitionMode renderTransitionMode = RenderTransitionMode.Spawn;
+
+        // What the VFX reads for the transition (RenderTransition.hlsl), set each frame: the type being left, the
+        // progress (0 = all old .. 1 = all new) and whether living particles switch too
+        [InBuffer(45)]
+        [HideInInspector]
+        [OSCQuery.DoNotExpose]
+        public float renderTypePrevious = (float)RenderType.UnlitAdditive;
+
+        [InBuffer(46)]
+        [HideInInspector]
+        [OSCQuery.DoNotExpose]
+        public float renderProgress = 1;
+
+        [InBuffer(47)]
+        [HideInInspector]
+        [OSCQuery.DoNotExpose]
+        public float renderLiving = 1;
+
+        RenderType renderTypeTarget;
+        bool renderTypeTargetSet;
+
         // Mesh drawn by the LitMesh render type (none : the sphere of the VFX)
         [OSCQuery.DoNotExpose]
         public Mesh particleMesh;
@@ -327,7 +356,29 @@ namespace Oxipital
         public Vector3 emitterScale = Vector3.one;
 
         // Infinite life bookkeeping
+        [Tooltip("Infinite life: particles at intensity 1 with the Good quality; Best doubles it, Ultra triples it (always within the VFX capacity).")]
         public int maxInfiniteParticles = 100000;
+
+        // Quality: the particle capacity of the group's VFX. VFX Graph allocates a system's particle buffers for its whole
+        // capacity (as much memory with 0 particles alive as when full) and the capacity is fixed in the asset, so each
+        // quality is its own copy of OrbVFX that only differs by its capacity (OrbVFX_Best / OrbVFX_Ultra, generated
+        // from OrbVFX in Oxipital-Engine by OrbVFXVariants). Changing it in Play restarts the group's particles.
+        public enum Quality { Good, Best, Ultra }
+
+        [Header("Quality")]
+        [Tooltip("Particle capacity of the group: Good 2 M, Best 4 M, Ultra 6 M. Its GPU memory is taken whatever the number of particles alive. Changing it restarts the particles.")]
+        public Quality quality = Quality.Good;
+
+        [SerializeField]
+        [HideInInspector]
+        [OSCQuery.DoNotExpose]
+        VisualEffectAsset[] qualityAssets = new VisualEffectAsset[3];
+
+        bool qualityApplied;
+        Quality appliedQuality;
+
+        /// <summary>Particle capacity of a quality (the capacity of its OrbVFX copy).</summary>
+        public static int QualityCapacity(Quality q) => ((int)q + 1) * 2000000;
 
         [InBuffer(35)]
         [HideInInspector]
@@ -391,6 +442,7 @@ namespace Oxipital
         internal VisualEffect vfx;
 
         Mesh sentParticleMesh;
+        bool particleMeshSent;
         static readonly int particleMeshID = Shader.PropertyToID("Particle Mesh");
 
         //PCLToGraphicsBuffer pclGraphics;
@@ -429,6 +481,8 @@ namespace Oxipital
             base.OnEnable();
             MeshLoader.loadMeshes();
             vfx = GetComponent<VisualEffect>();
+            qualityApplied = false;
+            applyQuality();
             infiniteSpawnAttribute = vfx.CreateVFXEventAttribute();
             spawnerState = new VFXSpawnerState();
             infiniteCount = 0;
@@ -452,11 +506,14 @@ namespace Oxipital
             base.OnDisable();
             spawnerState.Dispose();
             infiniteSpawnAttribute.Dispose();
+            infiniteSpawnAttribute = null;
         }
 
         protected override void Update()
         {
-            // Before base.Update() so the buffer sent this frame carries the new count / rank base
+            applyQuality();
+            // Before base.Update() so the buffer sent this frame carries the new count / rank base and render transition
+            updateRenderTransition();
             updateInfiniteLife();
             particleSizeOut = particleSize * (1 + 100 * particleHyperSize);
             boundsCenterOut = transform.position + boundsCenter;
@@ -631,7 +688,8 @@ namespace Oxipital
         // Sent to the VFX only when it changes ; without mesh the VFX keeps its default one (the sphere)
         void updateParticleMesh()
         {
-            if (particleMesh == sentParticleMesh) return;
+            if (particleMeshSent && particleMesh == sentParticleMesh) return;
+            particleMeshSent = true;
             if (particleMesh != null) vfx.SetMesh(particleMeshID, particleMesh);
             else vfx.ResetOverride(particleMeshID);
             sentParticleMesh = particleMesh;
@@ -648,7 +706,7 @@ namespace Oxipital
         // Growing the count spawns the missing ranks, shrinking it kills the ranks above the count.
         void updateInfiniteLife()
         {
-            int target = infiniteLife ? Mathf.RoundToInt(dancerIntensity * maxInfiniteParticles) : 0;
+            int target = infiniteLife ? Mathf.RoundToInt(dancerIntensity * maxInfiniteParticles * ((int)quality + 1)) : 0;
 
             infiniteCount = Mathf.Min(infiniteCount, target);
             infiniteRankBase = infiniteCount;
@@ -670,6 +728,62 @@ namespace Oxipital
                 infiniteCount += toSpawn;
                 addRecentSpawn(toSpawn);
             }
+        }
+
+        // A new renderType becomes the target: the type shown so far is the one being left and the progress restarts
+        // from 0 (a change in the middle of a transition leaves the previous target). Accumulated from Time.deltaTime,
+        // so a Recorder render (stepped game time) repeats exactly.
+        void updateRenderTransition()
+        {
+            if (!renderTypeTargetSet)
+            {
+                renderTypeTarget = renderType;
+                renderTypeTargetSet = true;
+                renderProgress = 1;
+            }
+
+            if (renderType != renderTypeTarget)
+            {
+                renderTypePrevious = (float)renderTypeTarget;
+                renderTypeTarget = renderType;
+                renderProgress = 0;
+            }
+
+            renderProgress = renderTransition <= 0 ? 1 : Mathf.Min(1, renderProgress + Time.deltaTime / renderTransition);
+            if (renderProgress >= 1) renderTypePrevious = (float)renderType;
+            renderLiving = renderTransition <= 0 || infiniteLife || renderTransitionMode == RenderTransitionMode.Living ? 1 : 0;
+        }
+
+        // Gives the VisualEffect the OrbVFX copy of the chosen quality (only when it plays one of them: a custom VFX
+        // asset is left alone), then everything sent to the old one is sent again.
+        void applyQuality()
+        {
+            if (qualityApplied && quality == appliedQuality) return;
+            qualityApplied = true;
+            appliedQuality = quality;
+            if (vfx == null || qualityAssets == null || (int)quality >= qualityAssets.Length) return;
+
+            VisualEffectAsset asset = qualityAssets[(int)quality];
+            if (asset == null || vfx.visualEffectAsset == asset) return;
+            if (vfx.visualEffectAsset != null && System.Array.IndexOf(qualityAssets, vfx.visualEffectAsset) < 0) return;
+
+            vfx.visualEffectAsset = asset;
+
+            if (infiniteSpawnAttribute != null)
+            {
+                infiniteSpawnAttribute.Dispose();
+                infiniteSpawnAttribute = vfx.CreateVFXEventAttribute();
+            }
+            infiniteCount = 0;
+            recentSpawns.Clear();
+            recentSpawnCount = 0;
+            gradientsSent = false;
+            emitterColorTexture = null;
+            sentParticleMesh = null;
+            particleMeshSent = false;
+            lastMeshName = null;
+            textureLoaded = false;
+            missingForceBuffers.Clear();
         }
 
         void addRecentSpawn(int count)
