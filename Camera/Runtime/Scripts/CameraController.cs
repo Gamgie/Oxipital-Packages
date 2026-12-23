@@ -45,15 +45,6 @@ namespace Oxipital
         // Optional : object shown with the spaceship camera
         public GameObject xWing;
 
-        // Legacy: the pfc Dome Tools rig (Dome Creator). Replaced by CameraProjection (Dome180 / Dome210 / DomeWarp on
-        // Main Camera); kept while projects still use it (Soledad's film). Not marked [Obsolete]: that would warn in
-        // this package and in those projects.
-        [Header("Legacy dome (Dome Tools)")]
-        [Tooltip("Obsolete, replaced by CameraProjection on Main Camera. On: the pfc Dome Tools rig renders (Main Camera off). Read once, when this component is enabled.")]
-        public bool isFullDome = false;
-        [Tooltip("Obsolete, replaced by CameraProjection. The Dome Tools rig, switched off when isFullDome is off. Optional.")]
-        public GameObject domeCameraRig;
-
         private List<CameraMovement> _cameraList;
         private CameraMovement _activeCamera;
 
@@ -74,15 +65,6 @@ namespace Oxipital
             }
 
             SwitchCamera(cameraType);
-
-            if(isFullDome)
-            {
-                camera.enabled = false;
-            }
-            else if (domeCameraRig != null)
-            {
-                domeCameraRig.transform.parent.gameObject.SetActive(false);
-            }
         }
 
         // Update is called once per frame
@@ -119,19 +101,15 @@ namespace Oxipital
                 {
                     c.UpdateZOffset(followZOffset);
 
-                    if(!isFullDome)
+                    if (orthographic)
                     {
-                        if (orthographic)
-                        {
-                            camera.orthographic = true;
-                            c.UpdateOrthoSize(orthoSize);
-
-                        }
-                        else
-                        {
-                            camera.orthographic = false;
-                            c.UpdateFOV(fov);
-                        }
+                        camera.orthographic = true;
+                        c.UpdateOrthoSize(orthoSize);
+                    }
+                    else
+                    {
+                        camera.orthographic = false;
+                        c.UpdateFOV(fov);
                     }
                 }
             }

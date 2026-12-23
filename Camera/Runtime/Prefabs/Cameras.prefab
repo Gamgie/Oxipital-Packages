@@ -67,8 +67,6 @@ MonoBehaviour:
   cameraNoiseFrequency: 0.15
   showXwing: 0
   xWing: {fileID: 7668000954668894699}
-  isFullDome: 0
-  domeCameraRig: {fileID: 0}
 --- !u!1 &142182306454073097
 GameObject:
   m_ObjectHideFlags: 0
