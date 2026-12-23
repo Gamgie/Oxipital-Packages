@@ -295,11 +295,11 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   a new type goes at the end of the enum, and `splineCamera` is optional: null-checked). On switch it
   hands the outgoing camera's live position/rotation to the incoming one (`SetCameraTransform`) so the
   Cinemachine blend starts smoothly instead of snapping. It also drives shared FOV/ortho/noise/transition-time
-  parameters into whichever camera is active, and toggles `isFullDome` for dome-rig output. `xWing` (the model
-  shown with the spaceship camera, `Camera/Runtime/Models/XWing`) and `domeCameraRig` are optional.
-  `isFullDome` and `domeCameraRig` are legacy (1.8.0, header "Legacy dome (Dome Tools)", tooltips): replaced by
-  `CameraProjection`, kept while projects still use the pfc rig (Soledad's film). Deliberately not `[Obsolete]`
-  (warnings in this package's own code and in those projects); do not rename them (scene data, Chataigne).
+  parameters into whichever camera is active. `xWing` (the model shown with the spaceship camera,
+  `Camera/Runtime/Models/XWing`) is optional. The legacy `isFullDome` / `domeCameraRig` options (pfc Dome Tools
+  rig: Main Camera off, `CameraSpoutManager` disabling itself) were removed in 1.8.2 (Gamgie, 2026-12-23): domes go
+  through `CameraProjection`. That self-disable had been saved into Soledad's scene as unticked Spout components.
+  Scenes still holding the rig (Engine's `Oxipital Dome`) now render the main camera as well.
   `renderMainWindow` is exposed to Chataigne but drives nothing. It used to show or hide Graphy through an object
   tagged "Tools Manager" that no scene ever had, so Chataigne sessions keep it off: do not wire it to anything
   without checking them (Graphy is shown by the host project's `ToolsManager.activateGraphy`).
@@ -458,10 +458,10 @@ exposing a collection. The Chataigne module itself lives in the Oxipital-Engine 
   the camera renders into the texture, so its child `Spout Preview` (1.7.3, under `Unity Spout Oxipital` since
   1.7.5 so the two switch off together; a Screen Space Overlay canvas, sorting order -100, under any other UI) shows it full screen through a RawImage driven by
   `SpoutFeedback` (`[ExecuteAlways]`, reads `CameraSpoutManager.OutputTexture`, so Syphon too; hidden when there is
-  no texture, since an empty RawImage draws white, and in a full dome). In Play mode (`keepAspect`, on, 1.8.0) the
+  no texture, since an empty RawImage draws white). In Play mode (`keepAspect`, on, 1.8.0) the
   preview is fitted in the window at the output's aspect with black bars (a Room output of 2048 x 307 was stretched
   to fill 16:9); off, or in edit mode, it is stretched to its rect (the output itself never is). Deactivating
-  `Unity Spout Oxipital` gives the camera back to the screen and frees the texture (`OnDisable`). Off in a full dome (`isFullDome`). The texture is `DontSave`
+  `Unity Spout Oxipital` gives the camera back to the screen and frees the texture (`OnDisable`). The texture is `DontSave`
   (it used to be saved into the scene through the camera's Target Texture) and released when its size changes.
   The Spout input (`SpoutReceiver` "Oxipital_InputTexture" into Core's `InputTexture`) stays in the scenes: it
   feeds Core, which the Camera package does not depend on.

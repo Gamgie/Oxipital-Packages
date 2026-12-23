@@ -8,7 +8,7 @@ namespace Oxipital
     /// Shows the Spout / Syphon output on screen: while CameraSpoutManager is on, the main camera renders into its
     /// texture and the Game view would be empty, so this full-screen RawImage (on a Screen Space Overlay canvas,
     /// "Spout Preview", child of "Unity Spout Oxipital" in the Cameras rig) displays that texture. Hidden when the output is off (an empty
-    /// RawImage would draw white) and in a full dome. Runs in edit mode too, like CameraSpoutManager.
+    /// RawImage would draw white). Runs in edit mode too, like CameraSpoutManager.
     /// </summary>
     [ExecuteAlways]
     [RequireComponent(typeof(RawImage))]
@@ -20,15 +20,12 @@ namespace Oxipital
         [Tooltip("Play mode: fit the preview in the window at the output's own aspect (black bars), so a dome, an equirectangular or a room output is not stretched. Off: stretched to the RawImage's rect.")]
         public bool keepAspect = true;
 
-        CameraController cameraController;
         RawImage image;
         Vector2 m_fittedFor;
 
         public void OnEnable()
         {
             image = GetComponent<RawImage>();
-            if (!cameraController)
-                cameraController = FindFirstObjectByType<CameraController>();
         }
 
         void LateUpdate()
@@ -37,13 +34,10 @@ namespace Oxipital
                 return;
 
             Texture texture = null;
-            if (cameraController == null || !cameraController.isFullDome)
-            {
-                if (spoutManager != null)
-                    texture = spoutManager.OutputTexture;
-                else if (spout != null && spout.isActiveAndEnabled)
-                    texture = spout.sourceTexture;
-            }
+            if (spoutManager != null)
+                texture = spoutManager.OutputTexture;
+            else if (spout != null && spout.isActiveAndEnabled)
+                texture = spout.sourceTexture;
 
             if (image.texture != texture)
                 image.texture = texture;

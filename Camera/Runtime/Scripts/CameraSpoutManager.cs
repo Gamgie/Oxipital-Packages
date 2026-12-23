@@ -7,8 +7,7 @@ namespace Oxipital
     /// <summary>
     /// Sends the main camera's image to other apps (TouchDesigner, Resolume...): Spout on Windows, Syphon on macOS.
     /// The camera renders into a RenderTexture of width x height (remembered in PlayerPrefs) that the sender shares;
-    /// while it is on, the Game view shows nothing (the camera no longer renders to the screen). Off in a full dome
-    /// setup (CameraController.isFullDome: the dome rig renders, not the main camera). Disabled, it gives the camera
+    /// while it is on, the Game view shows nothing (the camera no longer renders to the screen). Disabled, it gives the camera
     /// back to the screen and frees the texture. The texture is never saved in the scene.
     /// While a CameraProjection mode is on (dome, equirectangular...), it sends the projection's output instead
     /// (its own size), and frees its own texture.
@@ -30,7 +29,6 @@ namespace Oxipital
 
         #region Private members
         RenderTexture m_renderTexture;
-        CameraController m_cameraController;
         bool m_warnedSize;
         Texture m_sentTexture;
         #endregion
@@ -49,19 +47,9 @@ namespace Oxipital
             width = PlayerPrefs.GetInt("SpoutWidth", 1920);
             height = PlayerPrefs.GetInt("SpoutHeight", 1080);
 
-            if (m_cameraController == null)
-            {
-                m_cameraController = FindFirstObjectByType<CameraController>();
-            }
             if (projection == null)
             {
                 projection = FindFirstObjectByType<CameraProjection>();
-            }
-
-            if (m_cameraController != null && m_cameraController.isFullDome)
-            {
-                this.enabled = false;
-                return;
             }
 
             // Handle multi platform
